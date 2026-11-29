@@ -1,0 +1,26 @@
+# Environments & Secrets
+.env
+.env.*
+!.env.example
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Logs & Temp
+*.log
+tmp/
+.cache/
+
+# Agent / Gate Artifacts
+.no-mistakes/
+.worktrees/
+
+# Go
+bin/
+coverage.out
