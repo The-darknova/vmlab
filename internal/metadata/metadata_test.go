@@ -65,6 +65,19 @@ func TestParseAndMarshal(t *testing.T) {
 		}
 	})
 
+	t.Run("parse accepts libvirt prefixed namespace form", func(t *testing.T) {
+		t.Parallel()
+		raw := `<meta xmlns:vmlab="https://vmlab.dev/xmlns/v1"><groups><group>vmlab-e2e-test</group></groups></meta>`
+		m, err := Parse(raw)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		want := []string{"vmlab-e2e-test"}
+		if !slices.Equal(m.Groups, want) {
+			t.Fatalf("got %v, want %v", m.Groups, want)
+		}
+	})
+
 	t.Run("round-trip marshal and parse", func(t *testing.T) {
 		t.Parallel()
 		orig := Metadata{Groups: []string{"beta", "alpha", "beta"}}

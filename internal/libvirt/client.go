@@ -2,8 +2,12 @@ package libvirt
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
+
+// ErrDomainNotFound indicates that the requested libvirt domain does not exist.
+var ErrDomainNotFound = errors.New("domain not found")
 
 // State represents the operational state of a libvirt domain.
 type State string
@@ -31,9 +35,11 @@ type Domain struct {
 	MaxMemoryKiB uint64   `json:"max_memory_kib"`
 }
 
-// Client abstracts libvirt domain inspection operations.
+// Client abstracts libvirt domain inspection and group metadata operations.
 type Client interface {
 	ListDomains(ctx context.Context) ([]Domain, error)
+	GetDomain(ctx context.Context, name string) (Domain, error)
+	SetDomainGroups(ctx context.Context, name string, groups []string) error
 	Close() error
 }
 

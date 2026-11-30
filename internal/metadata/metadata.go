@@ -20,7 +20,7 @@ var groupNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
 
 // Metadata represents vmlab's per-domain XML metadata stored in libvirt.
 type Metadata struct {
-	XMLName xml.Name `xml:"https://vmlab.dev/xmlns/v1 meta"`
+	XMLName xml.Name `xml:"meta"`
 	Groups  []string `xml:"groups>group"`
 }
 
@@ -42,15 +42,20 @@ func Parse(raw string) (Metadata, error) {
 	if err := xml.Unmarshal([]byte(raw), &m); err != nil {
 		return Metadata{}, fmt.Errorf("parse vmlab metadata XML: %w", err)
 	}
+	if m.XMLName.Space != "" && m.XMLName.Space != NamespaceURI {
+		return Metadata{}, fmt.Errorf("unexpected metadata namespace %q (want %q)", m.XMLName.Space, NamespaceURI)
+	}
 	m.Groups = normalizeGroups(m.Groups)
 	return m, nil
 }
 
 // Marshal serializes Metadata into indented XML with deduplicated, sorted groups.
 func (m Metadata) Marshal() (string, error) {
-	normalized := Metadata{
-		XMLName: xml.Name{Space: NamespaceURI, Local: "meta"},
-		Groups:  normalizeGroups(m.Groups),
+	normalized := struct {
+		XMLName xml.Name `xml:"https://vmlab.dev/xmlns/v1 meta"`
+		Groups  []string `xml:"groups>group"`
+	}{
+		Groups: normalizeGroups(m.Groups),
 	}
 	out, err := xml.MarshalIndent(normalized, "", "  ")
 	if err != nil {

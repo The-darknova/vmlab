@@ -23,6 +23,16 @@ make check    # Run formatting, go vet, and tests
 # Filter VMs by vmlab group
 ./bin/vmlab ls --group ncortex
 
+# List VMs not assigned to any group
+./bin/vmlab ls --ungrouped
+
+# Assign VMs to a group or remove them
+./bin/vmlab group add ncortex ncortex-kali ncortex-win10
+./bin/vmlab group rm ncortex ncortex-win10
+
+# List all vmlab groups and their members
+./bin/vmlab group ls
+
 # Output structured JSON
 ./bin/vmlab ls --json
 

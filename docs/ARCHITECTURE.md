@@ -7,7 +7,7 @@
 | Package | Responsibility |
 | :--- | :--- |
 | `cmd/vmlab` | Binary entrypoint (`main.go`), build-time `version` variable, wires `libvirt.Connect` into `internal/cli`. |
-| `internal/cli` | Cobra root command and subcommands (`ls`, `version`), `--uri` / `--json` flags, table and JSON rendering. |
+| `internal/cli` | Cobra root command and subcommands (`ls`, `group add`/`rm`/`ls`, `version`), `--uri` / `--json` flags, table and JSON rendering. |
 | `internal/config` | Libvirt URI precedence resolution (`--uri` > `VMLAB_URI` > `LIBVIRT_DEFAULT_URI` > `qemu:///system`) and local UNIX socket discovery. |
 | `internal/libvirt` | Domain types (`Domain`, `State`), `Client` interface, and `RPCClient` powered by `github.com/digitalocean/go-libvirt`. |
 | `internal/metadata` | XML schema (`https://vmlab.dev/xmlns/v1`), group name validation, normalization, parsing, and marshaling. |
@@ -36,6 +36,8 @@ Group membership is stored inside each libvirt domain's native `<metadata>` bloc
 - Group names must match `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`.
 - Groups are trimmed, deduplicated, and sorted lexicographically on parse and marshal.
 - When a domain has no `vmlab` metadata yet, libvirt returns `VIR_ERR_NO_DOMAIN_METADATA` (code 80), which `RPCClient` maps to an empty slice (`[]string{}`).
+- `GetDomain` looks up a domain by name and loads its info and groups.
+- `SetDomainGroups` checks `DomainIsActive` to choose `DomainAffectConfig` for shut-off domains or `DomainAffectConfig | DomainAffectLive` for active domains (falling back to `DomainAffectLive` for transient domains). When no groups remain on a domain, `SetDomainGroups` deletes the `vmlab` metadata element via `DomainSetMetadata`.
 
 ## Testing Strategy
 

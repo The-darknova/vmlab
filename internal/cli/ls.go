@@ -14,13 +14,19 @@ import (
 )
 
 func newLsCmd(state *rootState) *cobra.Command {
-	var groupFilter string
+	var (
+		groupFilter string
+		ungrouped   bool
+	)
 
 	cmd := &cobra.Command{
 		Use:   "ls",
 		Short: "List virtual machines and their vmlab groups",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if groupFilter != "" && ungrouped {
+				return errors.New("--group and --ungrouped cannot be used together")
+			}
 			if state.opts.ClientFactory == nil {
 				return errors.New("libvirt client factory is not configured")
 			}
@@ -42,6 +48,9 @@ func newLsCmd(state *rootState) *cobra.Command {
 				if groupFilter != "" && !slices.Contains(d.Groups, groupFilter) {
 					continue
 				}
+				if ungrouped && len(d.Groups) > 0 {
+					continue
+				}
 				if d.Groups == nil {
 					d.Groups = []string{}
 				}
@@ -57,6 +66,10 @@ func newLsCmd(state *rootState) *cobra.Command {
 			if len(filtered) == 0 {
 				if groupFilter != "" {
 					_, err := fmt.Fprintf(state.opts.Out, "No VMs found in group %q.\n", groupFilter)
+					return err
+				}
+				if ungrouped {
+					_, err := fmt.Fprintln(state.opts.Out, "No ungrouped VMs found.")
 					return err
 				}
 				_, err := fmt.Fprintln(state.opts.Out, "No VMs found.")
@@ -91,5 +104,6 @@ func newLsCmd(state *rootState) *cobra.Command {
 	}
 
 	cmd.Flags().StringVarP(&groupFilter, "group", "g", "", "filter VMs by group name")
+	cmd.Flags().BoolVar(&ungrouped, "ungrouped", false, "only show VMs not assigned to any group")
 	return cmd
 }

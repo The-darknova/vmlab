@@ -72,25 +72,11 @@ func (c *RPCClient) ListDomains(ctx context.Context) ([]Domain, error) {
 			return nil, err
 		}
 
-		state, maxMem, mem, vcpus, _, err := c.conn.DomainGetInfo(raw)
+		dom, err := c.buildDomain(raw)
 		if err != nil {
-			return nil, fmt.Errorf("get domain info for %q: %w", raw.Name, err)
+			return nil, err
 		}
-
-		groups, err := c.readDomainGroups(raw)
-		if err != nil {
-			return nil, fmt.Errorf("read metadata for domain %q: %w", raw.Name, err)
-		}
-
-		domains = append(domains, Domain{
-			Name:         raw.Name,
-			UUID:         FormatUUID(raw.UUID),
-			State:        MapDomainState(state),
-			Groups:       groups,
-			VCPUs:        vcpus,
-			MemoryKiB:    mem,
-			MaxMemoryKiB: maxMem,
-		})
+		domains = append(domains, dom)
 	}
 
 	sort.Slice(domains, func(i, j int) bool {
@@ -98,6 +84,137 @@ func (c *RPCClient) ListDomains(ctx context.Context) ([]Domain, error) {
 	})
 
 	return domains, nil
+}
+
+// GetDomain looks up a single domain by name and loads its info and vmlab groups.
+func (c *RPCClient) GetDomain(ctx context.Context, name string) (Domain, error) {
+	if err := ctx.Err(); err != nil {
+		return Domain{}, err
+	}
+	if c == nil || c.conn == nil {
+		return Domain{}, errors.New("libvirt client is not connected")
+	}
+
+	raw, err := c.conn.DomainLookupByName(name)
+	if err != nil {
+		if isNoDomainError(err) {
+			return Domain{}, fmt.Errorf("%w: %s", ErrDomainNotFound, name)
+		}
+		return Domain{}, fmt.Errorf("lookup domain %q: %w", name, err)
+	}
+
+	return c.buildDomain(raw)
+}
+
+// SetDomainGroups replaces the vmlab group metadata on the named domain.
+// Passing an empty groups slice removes the vmlab metadata element.
+func (c *RPCClient) SetDomainGroups(ctx context.Context, name string, groups []string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if c == nil || c.conn == nil {
+		return errors.New("libvirt client is not connected")
+	}
+
+	for _, g := range groups {
+		if err := metadata.ValidateGroupName(g); err != nil {
+			return err
+		}
+	}
+
+	raw, err := c.conn.DomainLookupByName(name)
+	if err != nil {
+		if isNoDomainError(err) {
+			return fmt.Errorf("%w: %s", ErrDomainNotFound, name)
+		}
+		return fmt.Errorf("lookup domain %q: %w", name, err)
+	}
+
+	active, err := c.conn.DomainIsActive(raw)
+	if err != nil {
+		return fmt.Errorf("check active state for domain %q: %w", name, err)
+	}
+
+	flags := golibvirt.DomainAffectConfig
+	if active == 1 {
+		flags = golibvirt.DomainAffectConfig | golibvirt.DomainAffectLive
+	}
+
+	if len(groups) == 0 {
+		err = c.conn.DomainSetMetadata(
+			raw,
+			int32(golibvirt.DomainMetadataElement),
+			nil,
+			nil,
+			golibvirt.OptString{metadata.NamespaceURI},
+			flags,
+		)
+		if err != nil && isConfigUnsupportedError(err) && active == 1 {
+			err = c.conn.DomainSetMetadata(
+				raw,
+				int32(golibvirt.DomainMetadataElement),
+				nil,
+				nil,
+				golibvirt.OptString{metadata.NamespaceURI},
+				golibvirt.DomainAffectLive,
+			)
+		}
+		if err != nil && !isNoMetadataError(err) {
+			return fmt.Errorf("clear metadata for domain %q: %w", name, err)
+		}
+		return nil
+	}
+
+	xmlPayload, err := (metadata.Metadata{Groups: groups}).Marshal()
+	if err != nil {
+		return fmt.Errorf("marshal metadata for domain %q: %w", name, err)
+	}
+
+	err = c.conn.DomainSetMetadata(
+		raw,
+		int32(golibvirt.DomainMetadataElement),
+		golibvirt.OptString{xmlPayload},
+		golibvirt.OptString{metadata.Prefix},
+		golibvirt.OptString{metadata.NamespaceURI},
+		flags,
+	)
+	if err != nil && isConfigUnsupportedError(err) && active == 1 {
+		err = c.conn.DomainSetMetadata(
+			raw,
+			int32(golibvirt.DomainMetadataElement),
+			golibvirt.OptString{xmlPayload},
+			golibvirt.OptString{metadata.Prefix},
+			golibvirt.OptString{metadata.NamespaceURI},
+			golibvirt.DomainAffectLive,
+		)
+	}
+	if err != nil {
+		return fmt.Errorf("set metadata for domain %q: %w", name, err)
+	}
+
+	return nil
+}
+
+func (c *RPCClient) buildDomain(raw golibvirt.Domain) (Domain, error) {
+	state, maxMem, mem, vcpus, _, err := c.conn.DomainGetInfo(raw)
+	if err != nil {
+		return Domain{}, fmt.Errorf("get domain info for %q: %w", raw.Name, err)
+	}
+
+	groups, err := c.readDomainGroups(raw)
+	if err != nil {
+		return Domain{}, fmt.Errorf("read metadata for domain %q: %w", raw.Name, err)
+	}
+
+	return Domain{
+		Name:         raw.Name,
+		UUID:         FormatUUID(raw.UUID),
+		State:        MapDomainState(state),
+		Groups:       groups,
+		VCPUs:        vcpus,
+		MemoryKiB:    mem,
+		MaxMemoryKiB: maxMem,
+	}, nil
 }
 
 func (c *RPCClient) readDomainGroups(dom golibvirt.Domain) ([]string, error) {
@@ -144,6 +261,10 @@ func (c *RPCClient) Close() error {
 
 func isNoMetadataError(err error) bool {
 	return hasLibvirtErrorCode(err, uint32(golibvirt.ErrNoDomainMetadata))
+}
+
+func isNoDomainError(err error) bool {
+	return hasLibvirtErrorCode(err, uint32(golibvirt.ErrNoDomain))
 }
 
 func isConfigUnsupportedError(err error) bool {

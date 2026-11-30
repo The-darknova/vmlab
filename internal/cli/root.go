@@ -60,6 +60,7 @@ func NewRootCmd(opts Options) *cobra.Command {
 	cmd.PersistentFlags().BoolVar(&state.jsonOut, "json", false, "output results as JSON")
 
 	cmd.AddCommand(
+		newGroupCmd(state),
 		newLsCmd(state),
 		newVersionCmd(state),
 	)

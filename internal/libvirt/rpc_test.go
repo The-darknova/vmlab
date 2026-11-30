@@ -78,3 +78,33 @@ func TestIsNoMetadataError(t *testing.T) {
 		t.Error("isNoMetadataError(nil) = true, want false")
 	}
 }
+
+func TestIsNoDomainError(t *testing.T) {
+	t.Parallel()
+
+	noDom := golibvirt.Error{
+		Code:    uint32(golibvirt.ErrNoDomain),
+		Message: "domain not found",
+	}
+	wrapped := fmt.Errorf("lookup: %w", noDom)
+	other := golibvirt.Error{
+		Code:    uint32(golibvirt.ErrNoDomainMetadata),
+		Message: "metadata not found",
+	}
+
+	if !isNoDomainError(noDom) {
+		t.Error("isNoDomainError(noDom) = false, want true")
+	}
+	if !isNoDomainError(wrapped) {
+		t.Error("isNoDomainError(wrapped) = false, want true")
+	}
+	if isNoDomainError(other) {
+		t.Error("isNoDomainError(other) = true, want false")
+	}
+	if isNoDomainError(errors.New("plain error")) {
+		t.Error("isNoDomainError(plain) = true, want false")
+	}
+	if isNoDomainError(nil) {
+		t.Error("isNoDomainError(nil) = true, want false")
+	}
+}
