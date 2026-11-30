@@ -1,0 +1,43 @@
+# vmlab Architecture
+
+`vmlab` is a single-binary Go CLI for grouping and managing KVM/QEMU libvirt virtual machines created and configured in `virt-manager`.
+
+## Package Layout
+
+| Package | Responsibility |
+| :--- | :--- |
+| `cmd/vmlab` | Binary entrypoint (`main.go`), build-time `version` variable, wires `libvirt.Connect` into `internal/cli`. |
+| `internal/cli` | Cobra root command and subcommands (`ls`, `version`), `--uri` / `--json` flags, table and JSON rendering. |
+| `internal/config` | Libvirt URI precedence resolution (`--uri` > `VMLAB_URI` > `LIBVIRT_DEFAULT_URI` > `qemu:///system`) and local UNIX socket discovery. |
+| `internal/libvirt` | Domain types (`Domain`, `State`), `Client` interface, and `RPCClient` powered by `github.com/digitalocean/go-libvirt`. |
+| `internal/metadata` | XML schema (`https://vmlab.dev/xmlns/v1`), group name validation, normalization, parsing, and marshaling. |
+
+## Connection, Socket Discovery, and Authentication
+
+1. `config.ResolveURI` selects the target URI using `--uri`, `VMLAB_URI`, `LIBVIRT_DEFAULT_URI`, or `qemu:///system`.
+2. `config.ResolveLocalSocket` inspects an explicit `?socket=` query parameter first, then checks local UNIX socket candidates in order:
+   - For `qemu:///system`: `/run/libvirt/virtqemud-sock`, `/var/run/libvirt/virtqemud-sock`, `/run/libvirt/libvirt-sock`, `/var/run/libvirt/libvirt-sock`.
+   - For `qemu:///session`: `$XDG_RUNTIME_DIR/libvirt/virtqemud-sock`, `$XDG_RUNTIME_DIR/libvirt/libvirt-sock`.
+3. `libvirt.Connect` dials the resolved UNIX socket using `dialers.NewLocal` and calls `ConnectToURI`, which negotiates `AuthList` (supporting `AuthNone` and `AuthPolkit`) before opening the libvirt connection (`ProcConnectOpen`).
+
+## Domain Group Metadata Format
+
+Group membership is stored inside each libvirt domain's native `<metadata>` block under namespace `https://vmlab.dev/xmlns/v1`:
+
+```xml
+<meta xmlns="https://vmlab.dev/xmlns/v1">
+  <groups>
+    <group>alpha</group>
+    <group>beta</group>
+  </groups>
+</meta>
+```
+
+- Group names must match `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`.
+- Groups are trimmed, deduplicated, and sorted lexicographically on parse and marshal.
+- When a domain has no `vmlab` metadata yet, libvirt returns `VIR_ERR_NO_DOMAIN_METADATA` (code 80), which `RPCClient` maps to an empty slice (`[]string{}`).
+
+## Testing Strategy
+
+- **Unit tests**: `internal/config`, `internal/metadata`, `internal/libvirt`, and `internal/cli` use pure functions, injected `stat`/`getenv` hooks, and a fake `libvirt.Client` so `make check` runs quickly without mutating host VMs.
+- **End-to-end verification**: Run `./bin/vmlab ls` and `./bin/vmlab ls --json` against the host's local `qemu:///system` daemon in read-only mode.
