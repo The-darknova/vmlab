@@ -11,7 +11,9 @@ weight: 1
 - **Libvirt daemon** (`virtqemud` or `libvirtd`) running locally
 - **Permissions** to connect to your target libvirt socket (for example, membership in the `libvirt` group for `qemu:///system`, or using `qemu:///session`)
 
-## Build from Source
+## Build or Download
+
+Prebuilt Linux (`amd64` and `arm64`) release archives are published on [GitHub Releases](https://github.com/The-darknova/vmlab/releases), or you can build from source:
 
 ```bash
 git clone https://github.com/The-darknova/vmlab.git
@@ -75,3 +77,4 @@ If connecting to `qemu:///system` fails with a permission error on `/run/libvirt
 - [CLI Reference](./commands/): Subcommands, flags, validation rules, and JSON schemas
 - [Architecture](./architecture/): Package boundaries, RPC connection flow, and XML metadata schema
 - [Roadmap](./roadmap/): Completed milestones and upcoming Phase 2 capabilities
+- [Changelog](./changelog/): Tagged releases and unreleased changes on `main`

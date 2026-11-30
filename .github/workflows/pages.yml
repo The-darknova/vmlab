@@ -4,6 +4,16 @@ on:
   push:
     branches:
       - main
+  release:
+    types:
+      - published
+      - edited
+      - deleted
+  workflow_run:
+    workflows:
+      - Release
+    types:
+      - completed
   workflow_dispatch:
 
 permissions:
@@ -21,12 +31,15 @@ defaults:
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     env:
       HUGO_VERSION: "0.170.1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -39,6 +52,12 @@ jobs:
           tar -xzf /tmp/hugo.tar.gz -C /tmp hugo
           sudo install -m 0755 /tmp/hugo /usr/local/bin/hugo
           hugo version
+
+      - name: Sync release metadata and changelog
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: ./scripts/sync-site-release.sh
 
       - name: Setup Pages
         id: pages

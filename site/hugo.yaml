@@ -27,16 +27,19 @@ menu:
     - name: Roadmap
       pageRef: /docs/roadmap
       weight: 4
-    - name: Search
+    - name: Changelog
+      pageRef: /docs/changelog
       weight: 5
+    - name: Search
+      weight: 6
       params:
         type: search
     - name: Theme
-      weight: 6
+      weight: 7
       params:
         type: theme-toggle
     - name: GitHub
-      weight: 7
+      weight: 8
       url: "https://github.com/The-darknova/vmlab"
       params:
         icon: github

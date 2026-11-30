@@ -1,0 +1,28 @@
+{{- $rel := hugo.Data.release -}}
+{{- if and $rel (gt (len $rel.releases) 0) -}}
+<table>
+  <thead>
+    <tr>
+      <th>Release</th>
+      <th>Published</th>
+      <th>Status</th>
+      <th>Artifacts</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{- range $rel.releases -}}
+    <tr>
+      <td><a href="{{ .url }}"><code>{{ .tag }}</code></a></td>
+      <td>{{ .published_at }}</td>
+      <td>{{ if .prerelease }}Pre-release{{ else }}Stable{{ end }}</td>
+      <td><a href="{{ .url }}">Release notes &amp; binaries</a></td>
+    </tr>
+    {{- end -}}
+  </tbody>
+</table>
+{{- else -}}
+<p>
+  No tagged releases have been published yet (current build channel: <code>{{ with $rel }}{{ .version }}{{ else }}dev{{ end }}</code>).
+  Upcoming release binaries and notes will appear on <a href="https://github.com/The-darknova/vmlab/releases">GitHub Releases</a> whenever a <code>v*</code> tag is pushed.
+</p>
+{{- end -}}

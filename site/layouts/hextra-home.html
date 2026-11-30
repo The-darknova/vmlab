@@ -16,6 +16,9 @@
           <div class="vmlab-pill">
             <span class="vmlab-pill-dot" aria-hidden="true"></span>
             <span>Pure Go &middot; Libvirt RPC &middot; Zero CGO</span>
+            <a class="vmlab-version-chip" href="{{ "docs/changelog/" | relURL }}" aria-label="View release changelog">
+              {{- with hugo.Data.release }}{{ .version }}{{ else }}dev{{ end -}}
+            </a>
           </div>
 
           <h1>

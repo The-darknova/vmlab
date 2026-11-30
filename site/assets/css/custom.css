@@ -229,6 +229,34 @@ html.dark {
   background-color: var(--vmlab-accent);
 }
 
+.vmlab-version-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.55rem;
+  border-radius: 9999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-decoration: none;
+  background-color: var(--vmlab-surface);
+  color: var(--vmlab-accent);
+  border: 1px solid color-mix(in oklab, var(--vmlab-accent) 45%, transparent);
+  transition-property: background-color, border-color, color;
+  transition-duration: 150ms;
+  transition-timing-function: var(--vmlab-ease-out);
+}
+
+.vmlab-version-chip:hover {
+  border-color: var(--vmlab-accent);
+  background-color: var(--vmlab-surface-subtle);
+}
+
+.vmlab-version-chip:focus-visible {
+  outline: 3px solid var(--vmlab-accent);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .vmlab-pill-dot {
     animation: vmlab-breathe 2.8s ease-in-out infinite;
