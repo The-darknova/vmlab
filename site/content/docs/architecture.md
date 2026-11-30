@@ -1,0 +1,51 @@
+---
+title: "Architecture"
+weight: 3
+---
+
+`vmlab` is designed around a small, modular package boundary with zero CGO dependencies and zero external state files.
+
+## Package Layout
+
+| Package | Responsibility |
+| :--- | :--- |
+| `cmd/vmlab` | Binary entrypoint (`main.go`), build-time `version` variable, wires `libvirt.Connect` into `internal/cli`. |
+| `internal/cli` | Cobra root command and subcommands (`ls`, `group add`/`rm`/`ls`, `version`), `--uri` / `--json` flags, table and JSON rendering. |
+| `internal/config` | Libvirt URI precedence resolution (`--uri` > `VMLAB_URI` > `LIBVIRT_DEFAULT_URI` > `qemu:///system`) and local UNIX socket discovery. |
+| `internal/libvirt` | Domain types (`Domain`, `State`), `Client` interface, and `RPCClient` powered by `github.com/digitalocean/go-libvirt`. |
+| `internal/metadata` | XML schema (`https://vmlab.dev/xmlns/v1`), group name validation, normalization, parsing, and marshaling. |
+
+## Connection, Socket Discovery, and Authentication
+
+1. `config.ResolveURI` selects the target URI using `--uri`, `VMLAB_URI`, `LIBVIRT_DEFAULT_URI`, or `qemu:///system`.
+2. `config.ResolveLocalSocket` inspects an explicit `?socket=` query parameter first, then checks local UNIX socket candidates in order:
+   - For `qemu:///system`: `/run/libvirt/virtqemud-sock`, `/var/run/libvirt/virtqemud-sock`, `/run/libvirt/libvirt-sock`, `/var/run/libvirt/libvirt-sock`.
+   - For `qemu:///session`: `$XDG_RUNTIME_DIR/libvirt/virtqemud-sock`, `$XDG_RUNTIME_DIR/libvirt/libvirt-sock`.
+3. `libvirt.Connect` dials the resolved UNIX socket using `dialers.NewLocal` and calls `ConnectToURI`, negotiating `AuthList` (`AuthNone` and `AuthPolkit`) before opening the libvirt connection (`ProcConnectOpen`).
+
+## Domain Group Metadata Format
+
+Group membership is stored inside each libvirt domain's native `<metadata>` block under namespace `https://vmlab.dev/xmlns/v1`:
+
+```xml
+<meta xmlns="https://vmlab.dev/xmlns/v1">
+  <groups>
+    <group>alpha</group>
+    <group>beta</group>
+  </groups>
+</meta>
+```
+
+- Group names must match `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`.
+- Groups are trimmed, deduplicated, and sorted lexicographically on parse and marshal.
+- When a domain has no `vmlab` metadata yet, libvirt returns `VIR_ERR_NO_DOMAIN_METADATA` (code 80), which `RPCClient` maps to an empty slice (`[]string{}`).
+- `SetDomainGroups` checks `DomainIsActive` to choose `DomainAffectConfig` for shut-off domains or `DomainAffectConfig | DomainAffectLive` for active domains (falling back to `DomainAffectLive` for transient domains). When no groups remain on a domain, `SetDomainGroups` removes the `vmlab` metadata element via `DomainSetMetadata`.
+
+## ADR 0001 Summary
+
+Key decisions recorded in `docs/adr/0001-initial-architecture.md`:
+
+- **Single static Go binary**: Enables fast startup and goroutine-based concurrency for parallel VM telemetry and reachability checks.
+- **Pure-Go RPC via `go-libvirt`**: Avoids C toolchain dependencies while keeping full fidelity with libvirt daemons.
+- **Native domain `<metadata>` storage**: Prevents state drift when VMs are renamed, edited, or deleted in `virt-manager` or `virsh`.
+- **Modular daemon first-class support**: Works out of the box on Arch Linux, modern Fedora, and Debian/Ubuntu setups.

@@ -1,0 +1,61 @@
+baseURL: "https://the-darknova.github.io/vmlab/"
+locale: "en-us"
+title: "vmlab"
+
+module:
+  imports:
+    - path: github.com/imfing/hextra
+
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+  highlight:
+    noClasses: false
+
+menu:
+  main:
+    - name: Docs
+      pageRef: /docs
+      weight: 1
+    - name: Commands
+      pageRef: /docs/commands
+      weight: 2
+    - name: Architecture
+      pageRef: /docs/architecture
+      weight: 3
+    - name: Roadmap
+      pageRef: /docs/roadmap
+      weight: 4
+    - name: Search
+      weight: 5
+      params:
+        type: search
+    - name: GitHub
+      weight: 6
+      url: "https://github.com/The-darknova/vmlab"
+      params:
+        icon: github
+
+params:
+  description: "Single-binary Go CLI for grouping and managing KVM/QEMU libvirt virtual machines configured in virt-manager."
+  navbar:
+    displayTitle: true
+    displayLogo: true
+    logo:
+      path: images/logo.svg
+      dark: images/logo.svg
+      width: 24
+      height: 24
+  theme:
+    default: system
+    displayToggle: true
+  footer:
+    displayPoweredBy: false
+    displayCopyright: true
+  search:
+    enable: true
+    type: flexsearch
+  editURL:
+    enable: true
+    base: "https://github.com/The-darknova/vmlab/edit/main/site/content"
