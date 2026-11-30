@@ -45,15 +45,18 @@ make lint     # Run gofmt check and go vet
 # List all vmlab groups and their members
 ./bin/vmlab group ls
 
-# Manage lifecycle across all VMs in a group
+# Manage lifecycle across a group, an individual/ungrouped VM, or all ungrouped VMs
 ./bin/vmlab status ncortex
 ./bin/vmlab start ncortex
 ./bin/vmlab restart ncortex
 ./bin/vmlab stop ncortex --wait --timeout 90s
+./bin/vmlab start debian13
+./bin/vmlab stop --ungrouped
 
 # Monitor CPU, memory, IPs, and TCP reachability in parallel
 ./bin/vmlab top
 ./bin/vmlab top ncortex --port 22
+./bin/vmlab top --ungrouped
 
 # Open an interactive SSH session via discovered VM IP
 ./bin/vmlab ssh kali@ncortex-kali

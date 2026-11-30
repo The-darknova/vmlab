@@ -13,7 +13,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"vmlab/internal/libvirt"
-	"vmlab/internal/metadata"
 )
 
 const (
@@ -70,6 +69,8 @@ func (s *rootState) probeFunc() ProbeFunc {
 func newTopCmd(state *rootState) *cobra.Command {
 	var (
 		groupFlag    string
+		vmFlag       string
+		ungrouped    bool
 		runningOnly  bool
 		interval     time.Duration
 		port         int
@@ -78,12 +79,13 @@ func newTopCmd(state *rootState) *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:     "top [group]",
+		Use:     "top [target]",
 		Aliases: []string{"metrics"},
 		GroupID: "core",
 		Short:   "Inspect parallel VM CPU, memory, IPs, and TCP reachability",
 		Long: `Collect live CPU utilization, memory usage, libvirt-discovered IP addresses,
-and TCP port reachability across all VMs or a specific vmlab group in parallel.
+and TCP port reachability across all VMs, a specific vmlab group, a single VM
+(including ungrouped VMs), or all ungrouped VMs in parallel.
 
 CPU percentage is measured over --interval by sampling cumulative libvirt CPU
 time twice across all running domains concurrently. Pass --interval 0 for an
@@ -93,10 +95,12 @@ probed on --port unless --no-probe is passed.`,
 		Example: `  # Inspect all VMs with a 500ms CPU sample window and SSH port 22 probe
   vmlab top
 
-  # Inspect only VMs in group lab using the metrics alias
+  # Inspect a group or single VM (auto-detected) using top or metrics alias
   vmlab metrics lab
+  vmlab top debian13
 
-  # Show running VMs only and probe HTTP port 80
+  # Inspect only ungrouped VMs or running VMs checking HTTP port 80
+  vmlab top --ungrouped
   vmlab top --running --port 80
 
   # Instant memory and IP snapshot without waiting for CPU delta or probing
@@ -106,10 +110,6 @@ probed on --port unless --no-probe is passed.`,
   vmlab top lab --json`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			group, err := resolveTopGroup(args, groupFlag)
-			if err != nil {
-				return err
-			}
 			if interval < 0 {
 				return errors.New("--interval must be greater than or equal to 0")
 			}
@@ -121,14 +121,25 @@ probed on --port unless --no-probe is passed.`,
 			}
 
 			ctx := cmd.Context()
-			client, domains, err := openTargetDomains(ctx, state, group, runningOnly)
+			client, sel, err := openTargetSelection(ctx, state, args, groupFlag, vmFlag, ungrouped, true)
 			if err != nil {
 				return err
 			}
 			defer client.Close()
 
+			domains := sel.Domains
+			if runningOnly {
+				filtered := make([]libvirt.Domain, 0, len(domains))
+				for _, d := range domains {
+					if d.State == libvirt.StateRunning {
+						filtered = append(filtered, d)
+					}
+				}
+				domains = filtered
+			}
+
 			if len(domains) == 0 {
-				return renderEmptyMetrics(state, runningOnly)
+				return renderEmptyMetrics(state, sel.Kind, runningOnly)
 			}
 
 			metrics, err := collectDomainMetrics(ctx, client, domains, state.probeFunc(), interval, port, probeTimeout, noProbe)
@@ -144,7 +155,7 @@ probed on --port unless --no-probe is passed.`,
 		},
 	}
 
-	cmd.Flags().StringVarP(&groupFlag, "group", "g", "", "filter VMs by group name")
+	addTargetFlags(cmd, &groupFlag, &vmFlag, &ungrouped)
 	cmd.Flags().BoolVar(&runningOnly, "running", false, "only show running VMs")
 	cmd.Flags().DurationVar(&interval, "interval", defaultSampleInterval, "CPU sampling window (0 skips second sample)")
 	cmd.Flags().IntVar(&port, "port", defaultProbePort, "TCP port used for connectivity checks")
@@ -153,63 +164,16 @@ probed on --port unless --no-probe is passed.`,
 	return cmd
 }
 
-func resolveTopGroup(args []string, groupFlag string) (string, error) {
-	if len(args) > 0 && groupFlag != "" {
-		return "", errors.New("positional [group] argument and --group flag cannot be used together")
-	}
-	group := groupFlag
-	if len(args) > 0 {
-		group = args[0]
-	}
-	if group != "" {
-		if err := metadata.ValidateGroupName(group); err != nil {
-			return "", err
-		}
-	}
-	return group, nil
-}
-
-func openTargetDomains(ctx context.Context, state *rootState, group string, runningOnly bool) (libvirt.Client, []libvirt.Domain, error) {
-	client, err := openClient(ctx, state)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	var domains []libvirt.Domain
-	if group != "" {
-		domains, err = domainsInGroup(ctx, client, group)
-	} else {
-		domains, err = client.ListDomains(ctx)
-		for i := range domains {
-			if domains[i].Groups == nil {
-				domains[i].Groups = []string{}
-			}
-		}
-	}
-	if err != nil {
-		_ = client.Close()
-		return nil, nil, err
-	}
-
-	if runningOnly {
-		filtered := make([]libvirt.Domain, 0, len(domains))
-		for _, d := range domains {
-			if d.State == libvirt.StateRunning {
-				filtered = append(filtered, d)
-			}
-		}
-		domains = filtered
-	}
-
-	return client, domains, nil
-}
-
-func renderEmptyMetrics(state *rootState, runningOnly bool) error {
+func renderEmptyMetrics(state *rootState, kind string, runningOnly bool) error {
 	if state.jsonOut {
 		return writeJSON(state.opts.Out, []domainMetrics{})
 	}
 	if runningOnly {
 		_, err := fmt.Fprintln(state.opts.Out, "No running VMs found.")
+		return err
+	}
+	if kind == "ungrouped" {
+		_, err := fmt.Fprintln(state.opts.Out, "No ungrouped VMs found.")
 		return err
 	}
 	_, err := fmt.Fprintln(state.opts.Out, "No VMs found.")

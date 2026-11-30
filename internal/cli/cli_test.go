@@ -21,6 +21,7 @@ type fakeClient struct {
 	listErr                error
 	closed                 bool
 	startErr               map[string]error
+	resumeErr              map[string]error
 	shutdownErr            map[string]error
 	destroyErr             map[string]error
 	rebootErr              map[string]error
@@ -93,6 +94,22 @@ func (f *fakeClient) StartDomain(_ context.Context, name string) error {
 	defer f.mu.Unlock()
 
 	if err := f.startErr[name]; err != nil {
+		return err
+	}
+	for i := range f.domains {
+		if f.domains[i].Name == name {
+			f.domains[i].State = libvirt.StateRunning
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s", libvirt.ErrDomainNotFound, name)
+}
+
+func (f *fakeClient) ResumeDomain(_ context.Context, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if err := f.resumeErr[name]; err != nil {
 		return err
 	}
 	for i := range f.domains {
@@ -1045,7 +1062,7 @@ func TestStartGroup(t *testing.T) {
 		}
 	})
 
-	t.Run("nonexistent group returns ErrGroupNotFound", func(t *testing.T) {
+	t.Run("nonexistent target returns ErrTargetNotFound and --group returns ErrGroupNotFound", func(t *testing.T) {
 		t.Parallel()
 		fc := &fakeClient{domains: groupSampleDomains()}
 		cmd := NewRootCmd(Options{
@@ -1056,15 +1073,25 @@ func TestStartGroup(t *testing.T) {
 		cmd.SetArgs([]string{"start", "missing"})
 
 		err := cmd.Execute()
-		if !errors.Is(err, ErrGroupNotFound) {
-			t.Fatalf("got err %v, want ErrGroupNotFound", err)
+		if !errors.Is(err, ErrTargetNotFound) {
+			t.Fatalf("got err %v, want ErrTargetNotFound", err)
 		}
 		if !fc.closed {
-			t.Error("expected client.Close() to be called on group lookup error")
+			t.Error("expected client.Close() to be called on target lookup error")
+		}
+
+		cmdGroup := NewRootCmd(Options{
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return &fakeClient{domains: groupSampleDomains()}, nil
+			},
+		})
+		cmdGroup.SetArgs([]string{"start", "--group", "missing"})
+		if err := cmdGroup.Execute(); !errors.Is(err, ErrGroupNotFound) {
+			t.Fatalf("got err %v, want ErrGroupNotFound", err)
 		}
 	})
 
-	t.Run("invalid group name fails before connecting", func(t *testing.T) {
+	t.Run("invalid --group name fails before connecting", func(t *testing.T) {
 		t.Parallel()
 		called := false
 		cmd := NewRootCmd(Options{
@@ -1073,7 +1100,7 @@ func TestStartGroup(t *testing.T) {
 				return nil, nil
 			},
 		})
-		cmd.SetArgs([]string{"start", "-bad"})
+		cmd.SetArgs([]string{"start", "--group", "-bad"})
 
 		if err := cmd.Execute(); err == nil {
 			t.Fatal("expected invalid group error")
@@ -1349,7 +1376,7 @@ func TestStatusGroup(t *testing.T) {
 		}
 	})
 
-	t.Run("nonexistent group returns ErrGroupNotFound", func(t *testing.T) {
+	t.Run("nonexistent target returns ErrTargetNotFound and --group returns ErrGroupNotFound", func(t *testing.T) {
 		t.Parallel()
 		fc := &fakeClient{domains: groupSampleDomains()}
 		cmd := NewRootCmd(Options{
@@ -1360,7 +1387,17 @@ func TestStatusGroup(t *testing.T) {
 		cmd.SetArgs([]string{"status", "empty"})
 
 		err := cmd.Execute()
-		if !errors.Is(err, ErrGroupNotFound) {
+		if !errors.Is(err, ErrTargetNotFound) {
+			t.Fatalf("got err %v, want ErrTargetNotFound", err)
+		}
+
+		cmdGroup := NewRootCmd(Options{
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return &fakeClient{domains: groupSampleDomains()}, nil
+			},
+		})
+		cmdGroup.SetArgs([]string{"status", "--group", "empty"})
+		if err := cmdGroup.Execute(); !errors.Is(err, ErrGroupNotFound) {
 			t.Fatalf("got err %v, want ErrGroupNotFound", err)
 		}
 	})
@@ -1598,7 +1635,7 @@ func TestTopCommand(t *testing.T) {
 		}
 	})
 
-	t.Run("nonexistent group returns ErrGroupNotFound", func(t *testing.T) {
+	t.Run("nonexistent target returns ErrTargetNotFound and --group returns ErrGroupNotFound", func(t *testing.T) {
 		t.Parallel()
 		fc := &fakeClient{domains: sampleDomains()}
 		cmd := NewRootCmd(Options{
@@ -1609,7 +1646,17 @@ func TestTopCommand(t *testing.T) {
 		cmd.SetArgs([]string{"top", "nonexistent"})
 
 		err := cmd.Execute()
-		if !errors.Is(err, ErrGroupNotFound) {
+		if !errors.Is(err, ErrTargetNotFound) {
+			t.Fatalf("got err %v, want ErrTargetNotFound", err)
+		}
+
+		cmdGroup := NewRootCmd(Options{
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return &fakeClient{domains: sampleDomains()}, nil
+			},
+		})
+		cmdGroup.SetArgs([]string{"top", "--group", "nonexistent"})
+		if err := cmdGroup.Execute(); !errors.Is(err, ErrGroupNotFound) {
 			t.Fatalf("got err %v, want ErrGroupNotFound", err)
 		}
 	})
@@ -1847,5 +1894,329 @@ func TestSSHCommand(t *testing.T) {
 				}
 			}
 		})
+	})
+}
+
+func TestUngroupedSingleVMAndRaceLifecycle(t *testing.T) {
+	t.Parallel()
+
+	t.Run("start stop restart status and top work on ungrouped single VM via positional and --vm", func(t *testing.T) {
+		t.Parallel()
+		domains := sampleDomains() // debian13 is ungrouped & shut off; ncortex-kali is grouped & running
+		fc := &fakeClient{domains: domains}
+
+		run := func(args ...string) (string, error) {
+			var out bytes.Buffer
+			cmd := NewRootCmd(Options{
+				Out: &out,
+				ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+					return fc, nil
+				},
+			})
+			cmd.SetArgs(args)
+			err := cmd.Execute()
+			return out.String(), err
+		}
+
+		// status on ungrouped VM via positional name
+		got, err := run("status", "debian13")
+		if err != nil {
+			t.Fatalf("status debian13 failed: %v", err)
+		}
+		if !strings.Contains(got, "VM: debian13 (shut off)") {
+			t.Fatalf("unexpected status output:\n%s", got)
+		}
+
+		// top on ungrouped VM via --vm and via --ungrouped
+		got, err = run("top", "debian13", "--interval", "0")
+		if err != nil {
+			t.Fatalf("top debian13 failed: %v", err)
+		}
+		if !strings.Contains(got, "debian13") || strings.Contains(got, "ncortex-kali") {
+			t.Fatalf("unexpected top debian13 output:\n%s", got)
+		}
+
+		got, err = run("top", "--ungrouped", "--interval", "0")
+		if err != nil {
+			t.Fatalf("top --ungrouped failed: %v", err)
+		}
+		if !strings.Contains(got, "debian13") || strings.Contains(got, "ncortex-kali") {
+			t.Fatalf("unexpected top --ungrouped output:\n%s", got)
+		}
+
+		// start ungrouped VM via positional name
+		got, err = run("start", "debian13", "--json")
+		if err != nil {
+			t.Fatalf("start debian13 failed: %v", err)
+		}
+		var rep lifecycleReport
+		if err := json.Unmarshal([]byte(got), &rep); err != nil {
+			t.Fatalf("invalid JSON: %v\n%s", err, got)
+		}
+		if rep.Target != "debian13" || rep.TargetType != "vm" || rep.Group != "" || rep.Results[0].Status != "ok" {
+			t.Fatalf("unexpected start VM report: %+v", rep)
+		}
+
+		// restart via --vm
+		got, err = run("restart", "--vm", "debian13")
+		if err != nil {
+			t.Fatalf("restart --vm debian13 failed: %v", err)
+		}
+		if !strings.Contains(got, "debian13") || !strings.Contains(got, "ok") {
+			t.Fatalf("unexpected restart output:\n%s", got)
+		}
+
+		// stop via --ungrouped --force
+		got, err = run("stop", "--ungrouped", "--force")
+		if err != nil {
+			t.Fatalf("stop --ungrouped --force failed: %v", err)
+		}
+		if !strings.Contains(got, "debian13") || !strings.Contains(got, "shut off") || strings.Contains(got, "ncortex-kali") {
+			t.Fatalf("unexpected stop --ungrouped output:\n%s", got)
+		}
+	})
+
+	t.Run("ambiguous target returns ErrAmbiguousTarget and --group/--vm disambiguate", func(t *testing.T) {
+		t.Parallel()
+		domains := []libvirt.Domain{
+			{Name: "alpha", State: libvirt.StateShutOff, Groups: []string{"lab"}, VCPUs: 2, MaxMemoryKiB: 2048 * 1024},
+			{Name: "beta", State: libvirt.StateShutOff, Groups: []string{"alpha"}, VCPUs: 2, MaxMemoryKiB: 2048 * 1024},
+		}
+		fc := &fakeClient{domains: domains}
+
+		cmd := NewRootCmd(Options{
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"status", "alpha"})
+		err := cmd.Execute()
+		if !errors.Is(err, ErrAmbiguousTarget) {
+			t.Fatalf("got err %v, want ErrAmbiguousTarget", err)
+		}
+
+		var outGroup bytes.Buffer
+		cmdGroup := NewRootCmd(Options{
+			Out: &outGroup,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmdGroup.SetArgs([]string{"status", "--group", "alpha"})
+		if err := cmdGroup.Execute(); err != nil {
+			t.Fatalf("status --group alpha failed: %v", err)
+		}
+		if !strings.Contains(outGroup.String(), "beta") || strings.Contains(outGroup.String(), "alpha  ") {
+			t.Fatalf("expected only group alpha member beta:\n%s", outGroup.String())
+		}
+
+		var outVM bytes.Buffer
+		cmdVM := NewRootCmd(Options{
+			Out: &outVM,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmdVM.SetArgs([]string{"status", "--vm", "alpha"})
+		if err := cmdVM.Execute(); err != nil {
+			t.Fatalf("status --vm alpha failed: %v", err)
+		}
+		if !strings.Contains(outVM.String(), "VM: alpha (shut off)") {
+			t.Fatalf("expected VM alpha status:\n%s", outVM.String())
+		}
+	})
+
+	t.Run("TOCTOU ErrDomainNotRunning and ErrDomainAlreadyRunning are treated as idempotent skips", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: []libvirt.Domain{
+				{Name: "vm-a", State: libvirt.StateShutOff, Groups: []string{"mix"}},
+				{Name: "vm-b", State: libvirt.StateRunning, Groups: []string{"mix"}},
+				{Name: "vm-c", State: libvirt.StateRunning, Groups: []string{"mix"}},
+			},
+			shutdownErr: map[string]error{
+				"vm-b": fmt.Errorf("%w: vm-b", libvirt.ErrDomainNotRunning),
+			},
+			destroyErr: map[string]error{
+				"vm-c": fmt.Errorf("%w: vm-c", libvirt.ErrDomainNotRunning),
+			},
+			startErr: map[string]error{
+				"vm-a": fmt.Errorf("%w: vm-a", libvirt.ErrDomainAlreadyRunning),
+			},
+		}
+
+		// Mixed group stop: vm-a already shut off (skip), vm-b races to shut off (skip), vm-c stops normally -> exit 0
+		var stopOut bytes.Buffer
+		stopCmd := NewRootCmd(Options{
+			Out: &stopOut,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		stopCmd.SetArgs([]string{"stop", "mix", "--json"})
+		if err := stopCmd.Execute(); err != nil {
+			t.Fatalf("stop mix failed: %v", err)
+		}
+		var stopRep lifecycleReport
+		if err := json.Unmarshal(stopOut.Bytes(), &stopRep); err != nil {
+			t.Fatalf("invalid stop JSON: %v", err)
+		}
+		if stopRep.Results[0].Status != "skipped" || stopRep.Results[1].Status != "skipped" || stopRep.Results[2].Status != "ok" {
+			t.Fatalf("unexpected mixed stop results: %+v", stopRep.Results)
+		}
+
+		// Force stop hitting ErrDomainNotRunning -> skipped, exit 0
+		var forceOut bytes.Buffer
+		forceCmd := NewRootCmd(Options{
+			Out: &forceOut,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		forceCmd.SetArgs([]string{"stop", "--vm", "vm-c", "--force", "--json"})
+		if err := forceCmd.Execute(); err != nil {
+			t.Fatalf("force stop race failed: %v", err)
+		}
+		var forceRep lifecycleReport
+		if err := json.Unmarshal(forceOut.Bytes(), &forceRep); err != nil {
+			t.Fatalf("invalid force stop JSON: %v", err)
+		}
+		if forceRep.Results[0].Status != "skipped" || forceRep.Results[0].State != libvirt.StateShutOff {
+			t.Fatalf("unexpected force stop race result: %+v", forceRep.Results[0])
+		}
+
+		// Start hitting ErrDomainAlreadyRunning -> skipped, exit 0
+		var startOut bytes.Buffer
+		startCmd := NewRootCmd(Options{
+			Out: &startOut,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		startCmd.SetArgs([]string{"start", "--vm", "vm-a", "--json"})
+		if err := startCmd.Execute(); err != nil {
+			t.Fatalf("start race failed: %v", err)
+		}
+		var startRep lifecycleReport
+		if err := json.Unmarshal(startOut.Bytes(), &startRep); err != nil {
+			t.Fatalf("invalid start JSON: %v", err)
+		}
+		if startRep.Results[0].Status != "skipped" || startRep.Results[0].State != libvirt.StateRunning {
+			t.Fatalf("unexpected start race result: %+v", startRep.Results[0])
+		}
+	})
+
+	t.Run("StateShutdown and StatePaused lifecycle handling", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: []libvirt.Domain{
+				{Name: "vm-shutting", State: libvirt.StateShutdown, Groups: []string{"edge"}},
+				{Name: "vm-paused", State: libvirt.StatePaused, Groups: []string{"edge"}},
+			},
+			shutdownPollsToShutOff: map[string]int{
+				"vm-shutting": 2,
+			},
+		}
+
+		// stop without --wait skips already-shutting-down VM
+		var outSkip bytes.Buffer
+		cmdSkip := NewRootCmd(Options{
+			Out: &outSkip,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmdSkip.SetArgs([]string{"stop", "--vm", "vm-shutting", "--json"})
+		if err := cmdSkip.Execute(); err != nil {
+			t.Fatalf("stop StateShutdown failed: %v", err)
+		}
+		if !strings.Contains(outSkip.String(), "already shutting down") {
+			t.Fatalf("expected already shutting down message:\n%s", outSkip.String())
+		}
+
+		// stop --wait polls StateShutdown until shut off without calling ShutdownDomain again
+		fcWait := &fakeClient{
+			domains: []libvirt.Domain{
+				{Name: "vm-shutting", State: libvirt.StateShutdown, Groups: []string{"edge"}},
+			},
+			shutdownPollsToShutOff: map[string]int{
+				"vm-shutting": 3,
+			},
+		}
+		var outWait bytes.Buffer
+		cmdWait := NewRootCmd(Options{
+			Out:          &outWait,
+			PollInterval: time.Millisecond,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fcWait, nil
+			},
+		})
+		cmdWait.SetArgs([]string{"stop", "--vm", "vm-shutting", "--wait", "--timeout", "100ms", "--json"})
+		if err := cmdWait.Execute(); err != nil {
+			t.Fatalf("stop --wait StateShutdown failed: %v", err)
+		}
+		var waitRep lifecycleReport
+		if err := json.Unmarshal(outWait.Bytes(), &waitRep); err != nil {
+			t.Fatalf("invalid JSON: %v", err)
+		}
+		if waitRep.Results[0].Status != "ok" || waitRep.Results[0].State != libvirt.StateShutOff {
+			t.Fatalf("unexpected wait result: %+v", waitRep.Results[0])
+		}
+
+		// stop without --force on StatePaused returns helpful error
+		var outPausedStop bytes.Buffer
+		cmdPausedStop := NewRootCmd(Options{
+			Out: &outPausedStop,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmdPausedStop.SetArgs([]string{"stop", "--vm", "vm-paused"})
+		if err := cmdPausedStop.Execute(); err == nil || !strings.Contains(outPausedStop.String(), "use --force") {
+			t.Fatalf("expected paused hint, got err=%v out=%s", err, outPausedStop.String())
+		}
+
+		// start on StatePaused calls ResumeDomain
+		var outResume bytes.Buffer
+		cmdResume := NewRootCmd(Options{
+			Out: &outResume,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmdResume.SetArgs([]string{"start", "--vm", "vm-paused", "--json"})
+		if err := cmdResume.Execute(); err != nil {
+			t.Fatalf("start StatePaused failed: %v", err)
+		}
+		if !strings.Contains(outResume.String(), "resumed from paused") {
+			t.Fatalf("expected resumed from paused:\n%s", outResume.String())
+		}
+	})
+
+	t.Run("conflicting or missing target flags fail before connecting", func(t *testing.T) {
+		t.Parallel()
+		badArgs := [][]string{
+			{"start"},
+			{"stop", "lab", "--ungrouped"},
+			{"restart", "--group", "lab", "--vm", "debian13"},
+			{"status", "debian13", "--vm", "debian13"},
+			{"top", "--group", "-invalid"},
+		}
+		for _, args := range badArgs {
+			called := false
+			cmd := NewRootCmd(Options{
+				ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+					called = true
+					return nil, nil
+				},
+			})
+			cmd.SetArgs(args)
+			if err := cmd.Execute(); err == nil {
+				t.Errorf("expected error for args %v", args)
+			}
+			if called {
+				t.Errorf("ClientFactory should not be called for args %v", args)
+			}
+		}
 	})
 }

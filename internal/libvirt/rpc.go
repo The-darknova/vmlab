@@ -183,7 +183,24 @@ func (c *RPCClient) StartDomain(ctx context.Context, name string) error {
 		return err
 	}
 	if err := c.conn.DomainCreate(raw); err != nil {
+		if isOperationInvalidError(err) {
+			if active, activeErr := c.conn.DomainIsActive(raw); activeErr == nil && active == 1 {
+				return fmt.Errorf("%w: %s", ErrDomainAlreadyRunning, name)
+			}
+		}
 		return fmt.Errorf("start domain %q: %w", name, err)
+	}
+	return nil
+}
+
+// ResumeDomain resumes a paused domain.
+func (c *RPCClient) ResumeDomain(ctx context.Context, name string) error {
+	raw, err := c.lookupRawDomain(ctx, name)
+	if err != nil {
+		return err
+	}
+	if err := c.conn.DomainResume(raw); err != nil {
+		return c.mapInactiveOperationError(raw, name, "resume", err)
 	}
 	return nil
 }
@@ -195,7 +212,7 @@ func (c *RPCClient) ShutdownDomain(ctx context.Context, name string) error {
 		return err
 	}
 	if err := c.conn.DomainShutdown(raw); err != nil {
-		return fmt.Errorf("shutdown domain %q: %w", name, err)
+		return c.mapInactiveOperationError(raw, name, "shutdown", err)
 	}
 	return nil
 }
@@ -207,7 +224,7 @@ func (c *RPCClient) DestroyDomain(ctx context.Context, name string) error {
 		return err
 	}
 	if err := c.conn.DomainDestroy(raw); err != nil {
-		return fmt.Errorf("destroy domain %q: %w", name, err)
+		return c.mapInactiveOperationError(raw, name, "destroy", err)
 	}
 	return nil
 }
@@ -219,7 +236,7 @@ func (c *RPCClient) RebootDomain(ctx context.Context, name string) error {
 		return err
 	}
 	if err := c.conn.DomainReboot(raw, golibvirt.DomainRebootDefault); err != nil {
-		return fmt.Errorf("reboot domain %q: %w", name, err)
+		return c.mapInactiveOperationError(raw, name, "reboot", err)
 	}
 	return nil
 }
@@ -231,9 +248,18 @@ func (c *RPCClient) ResetDomain(ctx context.Context, name string) error {
 		return err
 	}
 	if err := c.conn.DomainReset(raw, 0); err != nil {
-		return fmt.Errorf("reset domain %q: %w", name, err)
+		return c.mapInactiveOperationError(raw, name, "reset", err)
 	}
 	return nil
+}
+
+func (c *RPCClient) mapInactiveOperationError(raw golibvirt.Domain, name, action string, err error) error {
+	if isOperationInvalidError(err) {
+		if active, activeErr := c.conn.DomainIsActive(raw); activeErr == nil && active == 0 {
+			return fmt.Errorf("%w: %s", ErrDomainNotRunning, name)
+		}
+	}
+	return fmt.Errorf("%s domain %q: %w", action, name, err)
 }
 
 // GetDomainStats retrieves current vCPU count, cumulative CPU time, and memory usage for name.
@@ -472,8 +498,12 @@ func isNoDomainError(err error) bool {
 	return hasLibvirtErrorCode(err, uint32(golibvirt.ErrNoDomain))
 }
 
+func isOperationInvalidError(err error) bool {
+	return hasLibvirtErrorCode(err, uint32(golibvirt.ErrOperationInvalid))
+}
+
 func isConfigUnsupportedError(err error) bool {
-	return hasLibvirtErrorCode(err, uint32(golibvirt.ErrOperationInvalid)) ||
+	return isOperationInvalidError(err) ||
 		hasLibvirtErrorCode(err, uint32(golibvirt.ErrConfigUnsupported))
 }
 

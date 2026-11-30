@@ -19,3 +19,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 - Expanded Cobra CLI help output with grouped commands, workflow examples, and bottom-aligned connection URI precedence.
+- Extended `start`, `stop`, `restart`, `status`, and `top` (`metrics`) to support individual/ungrouped VMs via positional `<target>` auto-detection or `--group`, `--vm`, and `--ungrouped` flags, with TOCTOU race-safe idempotent skipping and paused-VM handling.

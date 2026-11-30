@@ -154,22 +154,44 @@ vmlab group ls --json
 
 ---
 
-## `vmlab start <group>`
+## Target Selection (`start`, `stop`, `restart`, `status`, `top`)
 
-Boot all shut-off virtual machines belonging to a `vmlab` group concurrently (up to 8 VMs at a time).
+Lifecycle and telemetry commands accept either an auto-detected positional `[target]` (group name or VM name, including ungrouped VMs) or explicit selector flags:
 
-- Already-running VMs are reported as `skipped` (`already running`) without error.
+| Selector | Description |
+| :--- | :--- |
+| `[target]` | Auto-detect whether `<target>` is a `vmlab` group or a libvirt VM name |
+| `-g`, `--group <name>` | Explicitly target all VMs belonging to `<name>` |
+| `--vm <name>` | Explicitly target a single VM (including ungrouped VMs) |
+| `--ungrouped` | Target all VMs not assigned to any group |
+
+At most one selector can be passed. If a positional `[target]` matches both a group name and a VM name, `vmlab` aborts cleanly with an ambiguity error instructing you to pass `--group` or `--vm`.
+
+---
+
+## `vmlab start [target]`
+
+Boot shut-off virtual machines or resume paused VMs concurrently (up to 8 VMs at a time) for a group, a single VM, or `--ungrouped`.
+
+- Already-running VMs (including concurrent TOCTOU `ErrOperationInvalid` races when active) are reported as `skipped` (`already running`) without error.
+- Paused VMs are resumed via `DomainResume` (`resumed from paused`).
 - Sibling VMs continue executing if one VM fails; full output is emitted before returning a non-zero exit code on failure.
 
 ```bash
-vmlab start <group>
+vmlab start [target] [flags]
 ```
 
 ### Examples
 
 ```bash
-# Start all VMs in group lab
+# Start all VMs in group lab or a single ungrouped VM
 vmlab start lab
+vmlab start debian13
+
+# Explicit selectors
+vmlab start --group lab
+vmlab start --vm debian13
+vmlab start --ungrouped
 
 # Machine-readable JSON report
 vmlab start lab --json
@@ -179,6 +201,8 @@ vmlab start lab --json
 
 ```json
 {
+  "target": "lab",
+  "target_type": "group",
   "group": "lab",
   "action": "start",
   "results": [
@@ -201,20 +225,27 @@ vmlab start lab --json
 
 ---
 
-## `vmlab stop <group>`
+## `vmlab stop [target]`
 
-Shut down all active virtual machines belonging to a `vmlab` group concurrently.
+Shut down active virtual machines concurrently for a group, a single VM, or `--ungrouped`.
 
-By default, `vmlab stop` sends an ACPI/guest-agent shutdown signal and returns immediately. Pass `--wait` to poll domain states until every VM reaches `shut off`, or pass `--force` to immediately power off domains via libvirt `DomainDestroy`. Shut-off VMs are skipped idempotently.
+By default, `vmlab stop` sends an ACPI/guest-agent shutdown signal and returns immediately. Pass `--wait` to poll domain states until every VM reaches `shut off`, or pass `--force` to immediately power off domains via libvirt `DomainDestroy`.
+
+- Shut-off VMs (including VMs that shut down concurrently mid-flight) are skipped idempotently (`already shut off`).
+- VMs already in the `shutdown` state are skipped (`already shutting down`), polled when `--wait` is set, or destroyed when `--force` is set.
+- Paused VMs require `--force` for power-off (`use --force to power off`).
 
 ```bash
-vmlab stop <group> [flags]
+vmlab stop [target] [flags]
 ```
 
 ### Flags
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
+| `-g`, `--group <name>` | - | Target VMs in a group |
+| `--vm <name>` | - | Target a specific VM (including ungrouped VMs) |
+| `--ungrouped` | `false` | Target all VMs not in any group |
 | `-f`, `--force` | `false` | Force immediate power off (`DomainDestroy`) instead of graceful shutdown |
 | `-w`, `--wait` | `false` | Poll until every VM reaches the `shut off` state |
 | `--timeout <duration>` | `60s` | Maximum time to wait per VM when `--wait` is enabled (must be `> 0`) |
@@ -222,11 +253,13 @@ vmlab stop <group> [flags]
 ### Examples
 
 ```bash
-# Send graceful ACPI/guest-agent shutdown
+# Send graceful ACPI/guest-agent shutdown to a group or single VM
 vmlab stop lab
+vmlab stop debian13
 
-# Wait up to 90s for clean shutdown
+# Wait up to 90s for clean shutdown (or all ungrouped VMs)
 vmlab stop lab --wait --timeout 90s
+vmlab stop --ungrouped --wait
 
 # Force immediate power off
 vmlab stop lab --force
@@ -237,6 +270,8 @@ vmlab stop lab --json
 
 ```json
 {
+  "target": "lab",
+  "target_type": "group",
   "group": "lab",
   "action": "force-stop",
   "results": [
@@ -259,29 +294,34 @@ vmlab stop lab --json
 
 ---
 
-## `vmlab restart <group>`
+## `vmlab restart [target]`
 
-Restart all running virtual machines belonging to a `vmlab` group concurrently.
+Restart running virtual machines concurrently for a group, a single VM, or `--ungrouped`.
 
 By default, `vmlab restart` requests a graceful guest reboot. Pass `--force` to execute an immediate hardware reset (`DomainReset`). Shut-off VMs are skipped cleanly (`not running`).
 
 ```bash
-vmlab restart <group> [flags]
+vmlab restart [target] [flags]
 ```
 
 ### Flags
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
+| `-g`, `--group <name>` | - | Target VMs in a group |
+| `--vm <name>` | - | Target a specific VM (including ungrouped VMs) |
+| `--ungrouped` | `false` | Target all VMs not in any group |
 | `-f`, `--force` | `false` | Force immediate hardware reset (`DomainReset`) instead of graceful reboot |
 
 ### Examples
 
 ```bash
-# Gracefully reboot all active VMs in group lab
+# Gracefully reboot all active VMs in group lab or a single VM
 vmlab restart lab
+vmlab restart debian13
 
-# Force hardware reset
+# Restart ungrouped VMs or force hardware reset
+vmlab restart --ungrouped
 vmlab restart lab --force
 
 # Machine-readable JSON report
@@ -290,23 +330,27 @@ vmlab restart lab --json
 
 ---
 
-## `vmlab status <group>`
+## `vmlab status [target]`
 
-Display an aggregate power-state summary (`total`, `running`, `shut off`, and `other`) alongside a sorted member table for a `vmlab` group.
+Display an aggregate power-state summary (`total`, `running`, `shut off`, and `other`) alongside a sorted member table for a group, a single VM, or `--ungrouped`.
 
 ```bash
-vmlab status <group>
+vmlab status [target] [flags]
 ```
 
 ### Examples
 
 ```bash
 vmlab status lab
+vmlab status debian13
+vmlab status --ungrouped
 vmlab status lab --json
 ```
 
 ```json
 {
+  "target": "lab",
+  "target_type": "group",
   "group": "lab",
   "total": 2,
   "running": 1,
@@ -328,11 +372,11 @@ vmlab status lab --json
 
 ---
 
-## `vmlab top [group]`
+## `vmlab top [target]`
 
 Alias: `vmlab metrics`
 
-Collect live CPU utilization, memory allocation/usage, libvirt-discovered IP addresses, and TCP reachability across all VMs or a specific `vmlab` group in parallel.
+Collect live CPU utilization, memory allocation/usage, libvirt-discovered IP addresses, and TCP reachability across all VMs, a specific `vmlab` group, a single VM, or `--ungrouped` in parallel.
 
 - CPU% is measured by sampling cumulative libvirt CPU time before and after `--interval` across all running domains concurrently. Pass `--interval 0` for an immediate snapshot (`cpu_percent: null` / `-`).
 - Memory usage reads libvirt `DomainMemoryStats` (`available - unused`, falling back to `rss` or domain allocation) clamped to maximum memory.
@@ -340,14 +384,16 @@ Collect live CPU utilization, memory allocation/usage, libvirt-discovered IP add
 - TCP reachability dials `<primary-ip>:<port>` concurrently unless `--no-probe` is passed.
 
 ```bash
-vmlab top [group] [flags]
+vmlab top [target] [flags]
 ```
 
 ### Flags
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
-| `-g`, `--group <name>` | - | Filter VMs by group name (mutually exclusive with positional `[group]`) |
+| `-g`, `--group <name>` | - | Filter VMs by group name |
+| `--vm <name>` | - | Target a specific VM (including ungrouped VMs) |
+| `--ungrouped` | `false` | Filter to VMs not assigned to any group |
 | `--running` | `false` | Only display currently running VMs |
 | `--interval <duration>` | `500ms` | CPU sampling window (`0` skips the second sample) |
 | `--port <int>` | `22` | TCP port used for connectivity probes (`1..65535`) |
@@ -360,10 +406,12 @@ vmlab top [group] [flags]
 # Inspect all VMs with 500ms CPU sampling and SSH port 22 probe
 vmlab top
 
-# Filter to group lab using the metrics alias
+# Inspect a group or single VM using top or metrics alias
 vmlab metrics lab
+vmlab top debian13
 
-# Only running VMs, checking HTTP port 80
+# Only ungrouped or running VMs, checking HTTP port 80
+vmlab top --ungrouped
 vmlab top --running --port 80
 
 # Instant memory and IP snapshot without CPU delta or TCP probe
@@ -471,10 +519,11 @@ vmlab version --json
 
 | Check | Behavior |
 | :--- | :--- |
-| Mutual exclusion (`vmlab ls`, `vmlab top`, `vmlab ssh`) | Rejects `--group` + `--ungrouped` (`ls`), `[group]` + `--group` (`top`), and `user@vm` + `--user` (`ssh`) before opening a libvirt connection |
-| Group name syntax (`group add`/`rm`, lifecycle, `top`) | Enforces `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$` before any domain lookup |
+| Mutual exclusion (`ls`, `start`, `stop`, `restart`, `status`, `top`, `ssh`) | Rejects conflicting target selectors (`--group` + `--ungrouped`, positional `<target>` + `--group`/`--vm`/`--ungrouped`, or `user@vm` + `--user`) before opening a libvirt connection |
+| Ambiguous positional target (`start`/`stop`/`restart`/`status`/`top`) | Aborts with `ambiguous target` if `[target]` matches both a group name and a VM name, prompting `--group` or `--vm` |
+| Group name syntax (`group add`/`rm`, `--group`) | Enforces `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$` before any domain lookup |
 | Flag bounds (`stop`, `top`, `ssh`) | Rejects `--timeout <= 0`, `--interval < 0`, `--port` outside `1..65535`, and `--probe-timeout <= 0` up front |
-| Empty or unknown group (`start`/`stop`/`restart`/`status`, `top <group>`) | Returns `group not found` when zero domains belong to `<group>` |
+| Empty or unknown target (`start`/`stop`/`restart`/`status`/`top`) | Returns `group not found` (`--group`), `domain not found` (`--vm`), or `target not found` (positional/`--ungrouped`) |
 | Non-running VM or missing IP (`vmlab ssh`) | Fails clearly when the target VM is not running or has no discovered IP address |
 | Partial lifecycle failure | Completes all sibling VM actions, prints full table or JSON report, and exits non-zero summarizing failure count |
 | Pre-flight VM existence (`group add`/`rm`) | Verifies every `<vm>` argument via `GetDomain` prior to writing metadata so partial unknown-VM batches abort cleanly |

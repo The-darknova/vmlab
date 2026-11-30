@@ -9,6 +9,12 @@ import (
 // ErrDomainNotFound indicates that the requested libvirt domain does not exist.
 var ErrDomainNotFound = errors.New("domain not found")
 
+// ErrDomainAlreadyRunning indicates that an inactive-only operation targeted an active domain.
+var ErrDomainAlreadyRunning = errors.New("domain is already running")
+
+// ErrDomainNotRunning indicates that an active-only operation targeted an inactive domain.
+var ErrDomainNotRunning = errors.New("domain is not running")
+
 // State represents the operational state of a libvirt domain.
 type State string
 
@@ -52,6 +58,7 @@ type Client interface {
 	GetDomainIPs(ctx context.Context, name string) ([]string, error)
 	SetDomainGroups(ctx context.Context, name string, groups []string) error
 	StartDomain(ctx context.Context, name string) error
+	ResumeDomain(ctx context.Context, name string) error
 	ShutdownDomain(ctx context.Context, name string) error
 	DestroyDomain(ctx context.Context, name string) error
 	RebootDomain(ctx context.Context, name string) error

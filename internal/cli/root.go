@@ -79,9 +79,11 @@ https://the-darknova.github.io/vmlab/xmlns/v1, keeping full compatibility with v
   vmlab group add lab debian13 kali
   vmlab status lab
 
-  # Start, restart, or stop all VMs in a group
+  # Start, restart, or stop all VMs in a group or an individual VM
   vmlab start lab
   vmlab stop lab --wait
+  vmlab start debian13
+  vmlab stop --ungrouped
 
   # Inspect parallel CPU, memory, IPs, and reachability
   vmlab top lab

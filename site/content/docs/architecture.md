@@ -20,7 +20,7 @@ weight: 3
 1. `cmd/vmlab/main.go` creates the root Cobra command and injects a `ClientFactory` calling `libvirt.Connect`.
 2. Subcommands in `internal/cli` validate flags (`--group` + `--ungrouped`, `--port`, `--interval`, `--timeout`) and group names up front before dialing libvirt.
 3. Mutating metadata commands (`group add`, `group rm`) inspect every target domain via `GetDomain` prior to calling `SetDomainGroups`, skipping untouched domains.
-4. Lifecycle commands (`start`, `stop`, `restart`) resolve group members via `ListDomains`, dispatch domain actions across up to 8 concurrent goroutines, collect deterministic per-VM results, and render the complete report before returning any partial-failure error.
+4. Lifecycle commands (`start`, `stop`, `restart`, `status`) accept a positional `<target>` (auto-detecting group or VM, returning `ErrAmbiguousTarget` on collisions) or explicit `--group`, `--vm`, and `--ungrouped` selectors. Operations run across up to 8 concurrent goroutines, handle TOCTOU `ErrOperationInvalid` state races idempotently (`ErrDomainAlreadyRunning` / `ErrDomainNotRunning`), resume paused VMs on `start`, and render full output before returning any partial-failure error.
 5. Telemetry and connectivity checks (`top` / `metrics`) sample domain CPU and memory stats via `GetDomainStats` concurrently around `--interval`, query IPs across lease/agent/ARP sources via `GetDomainIPs`, and run parallel TCP probes on `--port`.
 6. Direct SSH (`ssh [user@]<vm>`) verifies the domain is running, resolves its primary IP via `GetDomainIPs`, closes the libvirt socket cleanly, and spawns `ssh` (or emits `--print-ip` / `--json`).
 7. Outputs render as aligned tables via `text/tabwriter` or indented JSON when `--json` is passed.

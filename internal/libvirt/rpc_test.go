@@ -190,3 +190,33 @@ func TestFilterAndSortIPs(t *testing.T) {
 		t.Fatalf("filterAndSortIPs() = %v, want %v", got, want)
 	}
 }
+
+func TestIsOperationInvalidError(t *testing.T) {
+	t.Parallel()
+
+	opInvalid := golibvirt.Error{
+		Code:    uint32(golibvirt.ErrOperationInvalid),
+		Message: "Requested operation is not valid: domain is already running",
+	}
+	wrapped := fmt.Errorf("domain create: %w", opInvalid)
+	other := golibvirt.Error{
+		Code:    uint32(golibvirt.ErrNoDomain),
+		Message: "domain not found",
+	}
+
+	if !isOperationInvalidError(opInvalid) {
+		t.Error("isOperationInvalidError(opInvalid) = false, want true")
+	}
+	if !isOperationInvalidError(wrapped) {
+		t.Error("isOperationInvalidError(wrapped) = false, want true")
+	}
+	if isOperationInvalidError(other) {
+		t.Error("isOperationInvalidError(other) = true, want false")
+	}
+	if isOperationInvalidError(errors.New("plain error")) {
+		t.Error("isOperationInvalidError(plain) = true, want false")
+	}
+	if isOperationInvalidError(nil) {
+		t.Error("isOperationInvalidError(nil) = true, want false")
+	}
+}
