@@ -63,3 +63,11 @@ URI resolution follows `--uri` > `VMLAB_URI` > `LIBVIRT_DEFAULT_URI` > `qemu:///
 - [Architecture](./docs/ARCHITECTURE.md)
 - [Roadmap](./docs/ROADMAP.md)
 - [ADR 0001: Initial Architecture](./docs/adr/0001-initial-architecture.md)
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request.
+
+## License
+
+Licensed under the [MIT License](./LICENSE).

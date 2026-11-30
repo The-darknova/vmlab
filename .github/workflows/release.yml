@@ -40,8 +40,8 @@ jobs:
             CGO_ENABLED=0 GOOS=linux GOARCH="${arch}" \
               go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
               -o "${stage}/vmlab" ./cmd/vmlab
-            cp README.md CHANGELOG.md "${stage}/"
-            tar -C "${stage}" -czf "dist/vmlab_${VERSION}_linux_${arch}.tar.gz" vmlab README.md CHANGELOG.md
+            cp LICENSE README.md CHANGELOG.md "${stage}/"
+            tar -C "${stage}" -czf "dist/vmlab_${VERSION}_linux_${arch}.tar.gz" vmlab LICENSE README.md CHANGELOG.md
             rm -rf "${stage}"
           done
           (cd dist && sha256sum vmlab_*.tar.gz > checksums.txt)
