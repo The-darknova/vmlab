@@ -31,15 +31,22 @@ menu:
       weight: 5
       params:
         type: search
-    - name: GitHub
+    - name: Theme
       weight: 6
+      params:
+        type: theme-toggle
+    - name: GitHub
+      weight: 7
       url: "https://github.com/The-darknova/vmlab"
       params:
         icon: github
 
 params:
   description: "Single-binary Go CLI for grouping and managing KVM/QEMU libvirt virtual machines configured in virt-manager."
+  page:
+    width: wide
   navbar:
+    width: wide
     displayTitle: true
     displayLogo: true
     logo:
@@ -49,8 +56,9 @@ params:
       height: 24
   theme:
     default: system
-    displayToggle: true
+    displayToggle: false
   footer:
+    width: wide
     displayPoweredBy: false
     displayCopyright: true
   search:

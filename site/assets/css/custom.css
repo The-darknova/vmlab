@@ -3,6 +3,12 @@
 :root {
   color-scheme: light dark;
 
+  /* Widen Hextra page and documentation content containers */
+  --hextra-max-page-width: 96rem;
+  --hextra-max-navbar-width: 96rem;
+  --hextra-max-footer-width: 96rem;
+  --hextra-max-content-width: 82rem;
+
   --vmlab-bg-light: #f8fafc;
   --vmlab-bg-dark: #090d16;
   --vmlab-surface-light: #ffffff;
@@ -627,6 +633,49 @@ html.dark {
 
 .vmlab-card-link:hover {
   text-decoration: underline;
+}
+
+/* Documentation Pages & Wide Readable Tables */
+.content table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  margin-block: 1.5rem;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--vmlab-border) 65%, transparent);
+  background-color: var(--vmlab-surface);
+}
+
+.content table th,
+.content table td {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid color-mix(in oklab, var(--vmlab-border) 42%, transparent);
+}
+
+.content table thead th {
+  background-color: var(--vmlab-surface-subtle);
+  color: var(--vmlab-text);
+  font-weight: 700;
+  font-size: 0.86rem;
+  letter-spacing: 0.02em;
+}
+
+.content table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.content table td:first-child code {
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .content table {
+    display: block;
+    overflow-x: auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
