@@ -396,6 +396,60 @@ vmlab top lab --json
 
 ---
 
+## `vmlab ssh [user@]<vm>`
+
+Resolve a running VM's primary IP address via libvirt (DHCP leases, QEMU guest agent, and host ARP) and launch an interactive OpenSSH client session.
+
+- Closes the libvirt UNIX socket before invoking `ssh`.
+- Pass additional SSH options or a remote command after `--`.
+- Use `--print-ip` or `--json` to inspect the resolved address and SSH command without connecting.
+
+```bash
+vmlab ssh [user@]<vm> [-- <ssh-args>...]
+```
+
+### Flags
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `-l`, `--user <name>` | - | SSH login username (mutually exclusive with `user@<vm>`) |
+| `-p`, `--port <int>` | `22` | SSH port on the target VM (`1..65535`) |
+| `-i`, `--identity <path>` | - | Path to SSH private key identity file |
+| `--print-ip` | `false` | Print resolved primary IP and exit without launching `ssh` |
+
+### Examples
+
+```bash
+# Open interactive SSH session using discovered primary IP
+vmlab ssh ncortex-kali
+
+# Specify user with user@vm or -l/--user
+vmlab ssh kali@ncortex-kali
+vmlab ssh ncortex-kali -l kali
+
+# Custom port, identity file, and passthrough command
+vmlab ssh ncortex-kali -p 2222 -i ~/.ssh/id_lab -- uname -a
+
+# Print primary IP only (useful in scripts)
+vmlab ssh ncortex-kali --print-ip
+
+# Emit JSON target summary and command
+vmlab ssh kali@ncortex-kali --json
+```
+
+```json
+{
+  "vm": "ncortex-kali",
+  "ip": "192.168.122.42",
+  "ips": ["192.168.122.42", "fd00::42"],
+  "user": "kali",
+  "port": 22,
+  "command": ["ssh", "kali@192.168.122.42"]
+}
+```
+
+---
+
 ## `vmlab version`
 
 Print the `vmlab` build version in plain text or as a JSON object (`--json`).
@@ -417,9 +471,10 @@ vmlab version --json
 
 | Check | Behavior |
 | :--- | :--- |
-| Mutual exclusion (`vmlab ls`, `vmlab top`) | Rejects `--group` + `--ungrouped` (`ls`) or positional `[group]` + `--group` (`top`) before opening a libvirt connection |
+| Mutual exclusion (`vmlab ls`, `vmlab top`, `vmlab ssh`) | Rejects `--group` + `--ungrouped` (`ls`), `[group]` + `--group` (`top`), and `user@vm` + `--user` (`ssh`) before opening a libvirt connection |
 | Group name syntax (`group add`/`rm`, lifecycle, `top`) | Enforces `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$` before any domain lookup |
-| Telemetry & timeout bounds (`stop`, `top`) | Rejects `--timeout <= 0`, `--interval < 0`, `--port` outside `1..65535`, and `--probe-timeout <= 0` up front |
+| Flag bounds (`stop`, `top`, `ssh`) | Rejects `--timeout <= 0`, `--interval < 0`, `--port` outside `1..65535`, and `--probe-timeout <= 0` up front |
 | Empty or unknown group (`start`/`stop`/`restart`/`status`, `top <group>`) | Returns `group not found` when zero domains belong to `<group>` |
+| Non-running VM or missing IP (`vmlab ssh`) | Fails clearly when the target VM is not running or has no discovered IP address |
 | Partial lifecycle failure | Completes all sibling VM actions, prints full table or JSON report, and exits non-zero summarizing failure count |
 | Pre-flight VM existence (`group add`/`rm`) | Verifies every `<vm>` argument via `GetDomain` prior to writing metadata so partial unknown-VM batches abort cleanly |

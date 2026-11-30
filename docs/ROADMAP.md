@@ -9,4 +9,4 @@
 - [x] Libvirt domain metadata grouping (`group add`, `group rm`, `ls`)
 - [x] Group lifecycle operations (`start`, `stop`, `restart`, `status`)
 - [x] Parallel resource metrics and connectivity checks (`top` / `metrics`)
-- [ ] Direct SSH convenience command (`vmlab ssh <vm>`)
+- [x] Direct SSH convenience command (`vmlab ssh <vm>`)

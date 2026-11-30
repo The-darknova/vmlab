@@ -10,7 +10,7 @@ weight: 3
 | Package | Responsibility |
 | :--- | :--- |
 | `cmd/vmlab` | Binary entrypoint (`main.go`), build-time `version` variable, wires `libvirt.Connect` into `internal/cli`. |
-| `internal/cli` | Cobra root command and subcommands (`ls`, `group add`/`rm`/`ls`, `start`, `stop`, `restart`, `status`, `top`/`metrics`, `version`), `--uri` / `--json` flags, concurrent group lifecycle and metrics runners, table and JSON rendering. |
+| `internal/cli` | Cobra root command and subcommands (`ls`, `group add`/`rm`/`ls`, `start`, `stop`, `restart`, `status`, `top`/`metrics`, `ssh`, `version`), `--uri` / `--json` flags, concurrent group lifecycle and metrics runners, table and JSON rendering. |
 | `internal/config` | Libvirt URI precedence resolution (`--uri` > `VMLAB_URI` > `LIBVIRT_DEFAULT_URI` > `qemu:///system`) and local UNIX socket discovery. |
 | `internal/libvirt` | Domain types (`Domain`, `DomainStats`, `State`), `Client` interface (inventory, telemetry, IP discovery, metadata, and lifecycle actions), and `RPCClient` powered by `github.com/digitalocean/go-libvirt`. |
 | `internal/metadata` | XML schema (`https://the-darknova.github.io/vmlab/xmlns/v1`), group name validation, normalization, parsing, and marshaling. |
@@ -22,7 +22,8 @@ weight: 3
 3. Mutating metadata commands (`group add`, `group rm`) inspect every target domain via `GetDomain` prior to calling `SetDomainGroups`, skipping untouched domains.
 4. Lifecycle commands (`start`, `stop`, `restart`) resolve group members via `ListDomains`, dispatch domain actions across up to 8 concurrent goroutines, collect deterministic per-VM results, and render the complete report before returning any partial-failure error.
 5. Telemetry and connectivity checks (`top` / `metrics`) sample domain CPU and memory stats via `GetDomainStats` concurrently around `--interval`, query IPs across lease/agent/ARP sources via `GetDomainIPs`, and run parallel TCP probes on `--port`.
-6. Outputs render as aligned tables via `text/tabwriter` or indented JSON when `--json` is passed.
+6. Direct SSH (`ssh [user@]<vm>`) verifies the domain is running, resolves its primary IP via `GetDomainIPs`, closes the libvirt socket cleanly, and spawns `ssh` (or emits `--print-ip` / `--json`).
+7. Outputs render as aligned tables via `text/tabwriter` or indented JSON when `--json` is passed.
 
 ## Connection, Socket Discovery, and Authentication
 

@@ -20,6 +20,9 @@ type ClientFactory func(ctx context.Context, uri string) (libvirt.Client, error)
 // ProbeFunc measures TCP reachability latency to addr within timeout.
 type ProbeFunc func(ctx context.Context, addr string, timeout time.Duration) (time.Duration, error)
 
+// SSHRunner invokes the external ssh command with resolved arguments.
+type SSHRunner func(ctx context.Context, args []string) error
+
 // Options configures the root vmlab command and its subcommands.
 type Options struct {
 	Out           io.Writer
@@ -28,6 +31,7 @@ type Options struct {
 	Version       string
 	PollInterval  time.Duration
 	ProbeFunc     ProbeFunc
+	SSHRunner     SSHRunner
 }
 
 type rootState struct {
@@ -82,6 +86,9 @@ https://the-darknova.github.io/vmlab/xmlns/v1, keeping full compatibility with v
   # Inspect parallel CPU, memory, IPs, and reachability
   vmlab top lab
 
+  # Connect to a running VM over SSH
+  vmlab ssh kali@ncortex-kali
+
   # List all groups and member counts
   vmlab group ls
 
@@ -103,6 +110,7 @@ https://the-darknova.github.io/vmlab/xmlns/v1, keeping full compatibility with v
 		newGroupCmd(state),
 		newLsCmd(state),
 		newRestartCmd(state),
+		newSSHCmd(state),
 		newStartCmd(state),
 		newStatusCmd(state),
 		newStopCmd(state),

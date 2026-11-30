@@ -326,15 +326,15 @@ mdfk-zeus    shut off  -       4     8192 MiB</code></pre>
         <div class="vmlab-roadmap">
           <article class="vmlab-card">
             <span class="vmlab-status-badge vmlab-status-shipped">Shipped</span>
-            <h3>Foundation, Lifecycle &amp; Telemetry</h3>
-            <p>Pure-Go libvirt RPC, XML grouping, concurrent group <code>start/stop/restart/status</code>, and parallel CPU, memory, IP, and TCP probes via <code>vmlab top</code>.</p>
+            <h3>Phase 1: Foundation &amp; Metadata</h3>
+            <p>Pure-Go libvirt RPC client, modular socket discovery, <code>vmlab ls</code> (<code>--group</code>, <code>--ungrouped</code>), and <code>vmlab group add/rm/ls</code>.</p>
             <a class="vmlab-card-link" href="{{ "docs/commands/" | relURL }}">Explore CLI Reference &rarr;</a>
           </article>
 
           <article class="vmlab-card">
-            <span class="vmlab-status-badge vmlab-status-active">In Progress</span>
-            <h3>Direct SSH Convenience</h3>
-            <p>Next Phase 2 capability: direct <code>vmlab ssh &lt;vm&gt;</code> sessions resolved automatically via libvirt IP discovery.</p>
+            <span class="vmlab-status-badge vmlab-status-shipped">Shipped</span>
+            <h3>Phase 2: Core CLI Workflows</h3>
+            <p>Concurrent group <code>start/stop/restart/status</code>, parallel CPU/memory/IP/TCP telemetry via <code>vmlab top</code>, and direct <code>vmlab ssh</code>.</p>
             <a class="vmlab-card-link" href="{{ "docs/roadmap/" | relURL }}">View Full Roadmap &rarr;</a>
           </article>
         </div>

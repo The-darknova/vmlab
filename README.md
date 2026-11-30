@@ -55,6 +55,10 @@ make lint     # Run gofmt check and go vet
 ./bin/vmlab top
 ./bin/vmlab top ncortex --port 22
 
+# Open an interactive SSH session via discovered VM IP
+./bin/vmlab ssh kali@ncortex-kali
+./bin/vmlab ssh ncortex-kali --print-ip
+
 # Output structured JSON
 ./bin/vmlab ls --json
 

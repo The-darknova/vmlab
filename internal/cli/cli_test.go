@@ -886,6 +886,19 @@ func TestHelpOutput(t *testing.T) {
 			excludes: []string{"Connection URI precedence:"},
 			order:    []string{"Flags:", "Global Flags:", "Examples:"},
 		},
+		{
+			name: "ssh --help",
+			args: []string{"ssh", "--help"},
+			contains: []string{
+				"Examples:",
+				"--user",
+				"--port",
+				"--identity",
+				"--print-ip",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Flags:", "Global Flags:", "Examples:"},
+		},
 	}
 
 	for _, tc := range cases {
@@ -1599,5 +1612,240 @@ func TestTopCommand(t *testing.T) {
 		if !errors.Is(err, ErrGroupNotFound) {
 			t.Fatalf("got err %v, want ErrGroupNotFound", err)
 		}
+	})
+}
+
+func TestSSHCommand(t *testing.T) {
+	t.Parallel()
+
+	t.Run("resolves primary IPv4 invokes SSHRunner and closes client before running", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: sampleDomains(),
+			ips: map[string][]string{
+				"ncortex-kali": {"192.168.122.42", "fd00::42"},
+			},
+		}
+
+		var gotArgs []string
+		var clientClosedBeforeSSH bool
+		cmd := NewRootCmd(Options{
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+			SSHRunner: func(_ context.Context, args []string) error {
+				fc.mu.Lock()
+				clientClosedBeforeSSH = fc.closed
+				fc.mu.Unlock()
+				gotArgs = slices.Clone(args)
+				return nil
+			},
+		})
+		cmd.SetArgs([]string{"ssh", "ncortex-kali"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+		if !clientClosedBeforeSSH {
+			t.Error("expected libvirt client to be closed before launching SSHRunner")
+		}
+		if !slices.Equal(gotArgs, []string{"192.168.122.42"}) {
+			t.Fatalf("ssh args = %v, want [192.168.122.42]", gotArgs)
+		}
+	})
+
+	t.Run("supports user@vm syntax, flags, and passthrough args after --", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: sampleDomains(),
+			ips: map[string][]string{
+				"ncortex-kali": {"192.168.122.42"},
+			},
+		}
+
+		var gotArgs []string
+		cmd := NewRootCmd(Options{
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+			SSHRunner: func(_ context.Context, args []string) error {
+				gotArgs = slices.Clone(args)
+				return nil
+			},
+		})
+		cmd.SetArgs([]string{
+			"ssh", "kali@ncortex-kali",
+			"-p", "2222",
+			"-i", "/tmp/id_lab",
+			"--", "-L", "8080:localhost:80", "uptime",
+		})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+		want := []string{"-p", "2222", "-i", "/tmp/id_lab", "kali@192.168.122.42", "-L", "8080:localhost:80", "uptime"}
+		if !slices.Equal(gotArgs, want) {
+			t.Fatalf("ssh args = %v, want %v", gotArgs, want)
+		}
+	})
+
+	t.Run("print-ip outputs primary IP without calling SSHRunner", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: sampleDomains(),
+			ips: map[string][]string{
+				"ncortex-kali": {"192.168.122.42", "fd00::42"},
+			},
+		}
+		ranSSH := false
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+			SSHRunner: func(_ context.Context, _ []string) error {
+				ranSSH = true
+				return nil
+			},
+		})
+		cmd.SetArgs([]string{"ssh", "ncortex-kali", "--print-ip"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+		if ranSSH {
+			t.Fatal("SSHRunner should not be called when --print-ip is set")
+		}
+		if strings.TrimSpace(out.String()) != "192.168.122.42" {
+			t.Fatalf("got %q, want 192.168.122.42", out.String())
+		}
+	})
+
+	t.Run("json output emits target metadata and command without calling SSHRunner", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: sampleDomains(),
+			ips: map[string][]string{
+				"ncortex-kali": {"192.168.122.42", "fd00::42"},
+			},
+		}
+		ranSSH := false
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+			SSHRunner: func(_ context.Context, _ []string) error {
+				ranSSH = true
+				return nil
+			},
+		})
+		cmd.SetArgs([]string{"ssh", "ncortex-kali", "--user", "kali", "--json"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+		if ranSSH {
+			t.Fatal("SSHRunner should not be called when --json is set")
+		}
+
+		var report sshTargetReport
+		if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+			t.Fatalf("invalid JSON: %v\n%s", err, out.String())
+		}
+		if report.VM != "ncortex-kali" || report.IP != "192.168.122.42" || report.User != "kali" || report.Port != 22 {
+			t.Fatalf("unexpected report: %+v", report)
+		}
+		if !slices.Equal(report.IPs, []string{"192.168.122.42", "fd00::42"}) {
+			t.Fatalf("unexpected IPs: %v", report.IPs)
+		}
+		if !slices.Equal(report.Command, []string{"ssh", "kali@192.168.122.42"}) {
+			t.Fatalf("unexpected Command: %v", report.Command)
+		}
+	})
+
+	t.Run("error cases for state, missing IP, missing VM, and bad flags", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("shut off VM fails", func(t *testing.T) {
+			t.Parallel()
+			fc := &fakeClient{domains: sampleDomains()}
+			cmd := NewRootCmd(Options{
+				ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+					return fc, nil
+				},
+			})
+			cmd.SetArgs([]string{"ssh", "debian13"})
+
+			err := cmd.Execute()
+			if err == nil || !strings.Contains(err.Error(), "is not running") {
+				t.Fatalf("got err %v, want not running error", err)
+			}
+			if !fc.closed {
+				t.Error("expected client.Close() to be called")
+			}
+		})
+
+		t.Run("nonexistent VM returns ErrDomainNotFound", func(t *testing.T) {
+			t.Parallel()
+			fc := &fakeClient{domains: sampleDomains()}
+			cmd := NewRootCmd(Options{
+				ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+					return fc, nil
+				},
+			})
+			cmd.SetArgs([]string{"ssh", "missing"})
+
+			err := cmd.Execute()
+			if !errors.Is(err, libvirt.ErrDomainNotFound) {
+				t.Fatalf("got err %v, want ErrDomainNotFound", err)
+			}
+		})
+
+		t.Run("running VM without discovered IP fails", func(t *testing.T) {
+			t.Parallel()
+			fc := &fakeClient{domains: sampleDomains()}
+			cmd := NewRootCmd(Options{
+				ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+					return fc, nil
+				},
+			})
+			cmd.SetArgs([]string{"ssh", "ncortex-kali"})
+
+			err := cmd.Execute()
+			if err == nil || !strings.Contains(err.Error(), "no IP address found") {
+				t.Fatalf("got err %v, want no IP error", err)
+			}
+		})
+
+		t.Run("pre-connect validation errors", func(t *testing.T) {
+			t.Parallel()
+			badArgs := [][]string{
+				{"ssh", "kali@ncortex-kali", "--user", "root"},
+				{"ssh", "@ncortex-kali"},
+				{"ssh", "kali@"},
+				{"ssh", ""},
+				{"ssh", "ncortex-kali", "--port", "0"},
+				{"ssh", "ncortex-kali", "--port", "70000"},
+			}
+			for _, args := range badArgs {
+				called := false
+				cmd := NewRootCmd(Options{
+					ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+						called = true
+						return nil, nil
+					},
+				})
+				cmd.SetArgs(args)
+				if err := cmd.Execute(); err == nil {
+					t.Errorf("expected error for args %v", args)
+				}
+				if called {
+					t.Errorf("ClientFactory should not be called for args %v", args)
+				}
+			}
+		})
 	})
 }
