@@ -26,8 +26,22 @@ type groupSummary struct {
 
 func newGroupCmd(state *rootState) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "group",
-		Short: "Manage VM group memberships",
+		Use:     "group",
+		GroupID: "core",
+		Short:   "Manage VM group memberships",
+		Long: `Manage vmlab group memberships stored in libvirt domain XML metadata (https://vmlab.dev/xmlns/v1).
+
+VMs can belong to multiple groups at once, and groups exist implicitly while at
+least one VM is assigned to them. Group names must be 1-64 characters starting
+with an ASCII letter or digit and containing only letters, digits, '.', '_', or '-'.`,
+		Example: `  # Add VMs to a group
+  vmlab group add pentest kali ubuntu-target
+
+  # List all groups and member counts
+  vmlab group ls
+
+  # Remove a VM from a group
+  vmlab group rm pentest ubuntu-target`,
 	}
 
 	cmd.AddCommand(
@@ -43,7 +57,22 @@ func newGroupAddCmd(state *rootState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "add <group> <vm>...",
 		Short: "Assign one or more VMs to a group",
-		Args:  cobra.MinimumNArgs(2),
+		Long: `Assign one or more libvirt virtual machines to a vmlab group.
+
+All specified VM names are validated against libvirt before any metadata is updated.
+VMs that already belong to the group are left unchanged (idempotent), and changes
+persist in domain XML metadata for both running and shut-off VMs.
+
+Group names must be 1-64 characters matching ^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$.`,
+		Example: `  # Add a single VM to a group
+  vmlab group add lab debian13
+
+  # Add multiple VMs to a group at once
+  vmlab group add pentest kali metasploitable3
+
+  # Output the result as JSON
+  vmlab group add lab debian13 --json`,
+		Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			group := args[0]
 			if err := metadata.ValidateGroupName(group); err != nil {
@@ -110,7 +139,20 @@ func newGroupRmCmd(state *rootState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "rm <group> <vm>...",
 		Short: "Remove one or more VMs from a group",
-		Args:  cobra.MinimumNArgs(2),
+		Long: `Remove one or more libvirt virtual machines from a vmlab group.
+
+All specified VM names are validated against libvirt before any metadata is updated.
+VMs that do not belong to the group are left unchanged (idempotent). Removing a
+VM's last group cleans up the vmlab metadata element from its domain XML.`,
+		Example: `  # Remove a single VM from a group
+  vmlab group rm lab debian13
+
+  # Remove multiple VMs from a group
+  vmlab group rm pentest kali metasploitable3
+
+  # Output the result as JSON
+  vmlab group rm lab debian13 --json`,
+		Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			group := args[0]
 			if err := metadata.ValidateGroupName(group); err != nil {
@@ -174,7 +216,16 @@ func newGroupLsCmd(state *rootState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "ls",
 		Short: "List all vmlab groups and their member VMs",
-		Args:  cobra.NoArgs,
+		Long: `Aggregate all vmlab groups across libvirt domains and display total VM count,
+running VM count, and sorted member names.
+
+Pass --json to emit a JSON array of group summary objects.`,
+		Example: `  # List all groups in a table
+  vmlab group ls
+
+  # Output groups as JSON
+  vmlab group ls --json`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			client, err := openClient(cmd.Context(), state)
 			if err != nil {

@@ -11,7 +11,13 @@ func newVersionCmd(state *rootState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
 		Short: "Print the vmlab version",
-		Args:  cobra.NoArgs,
+		Long:  "Print the vmlab build version in plain text or as a JSON object when --json is passed.",
+		Example: `  # Print version in plain text
+  vmlab version
+
+  # Print version as JSON
+  vmlab version --json`,
+		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			if state.jsonOut {
 				enc := json.NewEncoder(state.opts.Out)

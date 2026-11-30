@@ -552,3 +552,148 @@ func TestGroupLs(t *testing.T) {
 		}
 	})
 }
+
+func TestHelpOutput(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		args     []string
+		contains []string
+		excludes []string
+		order    []string
+	}{
+		{
+			name: "root --help",
+			args: []string{"--help"},
+			contains: []string{
+				"Core Commands:",
+				"Additional Commands:",
+				"Examples:",
+				"VMLAB_URI",
+				"https://vmlab.dev/xmlns/v1",
+			},
+			order: []string{"Flags:", "Connection URI precedence:", "Examples:"},
+		},
+		{
+			name: "root help subcommand",
+			args: []string{"help"},
+			contains: []string{
+				"Core Commands:",
+				"Additional Commands:",
+				"Examples:",
+				"VMLAB_URI",
+				"https://vmlab.dev/xmlns/v1",
+			},
+			order: []string{"Flags:", "Connection URI precedence:", "Examples:"},
+		},
+		{
+			name: "ls --help",
+			args: []string{"ls", "--help"},
+			contains: []string{
+				"Examples:",
+				"--group",
+				"--ungrouped",
+				"mutually exclusive",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Global Flags:", "Examples:"},
+		},
+		{
+			name: "group --help",
+			args: []string{"group", "--help"},
+			contains: []string{
+				"Examples:",
+				"1-64",
+				"add",
+				"rm",
+				"ls",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Global Flags:", "Examples:"},
+		},
+		{
+			name: "group add --help",
+			args: []string{"group", "add", "--help"},
+			contains: []string{
+				"Examples:",
+				"idempotent",
+				"1-64",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Global Flags:", "Examples:"},
+		},
+		{
+			name: "group rm --help",
+			args: []string{"group", "rm", "--help"},
+			contains: []string{
+				"Examples:",
+				"cleans up",
+				"idempotent",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Global Flags:", "Examples:"},
+		},
+		{
+			name: "group ls --help",
+			args: []string{"group", "ls", "--help"},
+			contains: []string{
+				"Examples:",
+				"--json",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Global Flags:", "Examples:"},
+		},
+		{
+			name: "version --help",
+			args: []string{"version", "--help"},
+			contains: []string{
+				"Examples:",
+				"--json",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Global Flags:", "Examples:"},
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var out, errOut bytes.Buffer
+			cmd := NewRootCmd(Options{
+				Out:     &out,
+				ErrOut:  &errOut,
+				Version: "0.1.0",
+			})
+			cmd.SetArgs(tc.args)
+
+			if err := cmd.Execute(); err != nil {
+				t.Fatalf("Execute() error: %v", err)
+			}
+
+			got := out.String()
+			for _, want := range tc.contains {
+				if !strings.Contains(got, want) {
+					t.Fatalf("%s help output missing %q\nfull output:\n%s", tc.name, want, got)
+				}
+			}
+			for _, forbid := range tc.excludes {
+				if strings.Contains(got, forbid) {
+					t.Fatalf("%s help output unexpectedly contained %q\nfull output:\n%s", tc.name, forbid, got)
+				}
+			}
+			prev := -1
+			for _, section := range tc.order {
+				idx := strings.Index(got, section)
+				if idx == -1 {
+					t.Fatalf("%s help output missing ordered section %q\nfull output:\n%s", tc.name, section, got)
+				}
+				if idx <= prev {
+					t.Fatalf("%s section %q appeared out of order (index %d <= %d)\nfull output:\n%s", tc.name, section, idx, prev, got)
+				}
+				prev = idx
+			}
+		})
+	}
+}

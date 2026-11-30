@@ -20,9 +20,29 @@ func newLsCmd(state *rootState) *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "ls",
-		Short: "List virtual machines and their vmlab groups",
-		Args:  cobra.NoArgs,
+		Use:     "ls",
+		GroupID: "core",
+		Short:   "List virtual machines and their vmlab groups",
+		Long: `List all libvirt domains with their power state, assigned vmlab groups, vCPU count, and memory allocation.
+
+Filter output to a specific group with --group, or show only VMs with no assigned
+groups with --ungrouped. The --group and --ungrouped flags are mutually exclusive.
+Pass --json to emit a JSON array of domain records.`,
+		Example: `  # List all VMs
+  vmlab ls
+
+  # List VMs belonging to a specific group
+  vmlab ls --group lab
+
+  # List VMs not assigned to any group
+  vmlab ls --ungrouped
+
+  # Output JSON for scripting
+  vmlab ls --json
+
+  # Target a user session libvirt daemon
+  vmlab --uri qemu:///session ls`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if groupFilter != "" && ungrouped {
 				return errors.New("--group and --ungrouped cannot be used together")
