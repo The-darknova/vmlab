@@ -1,0 +1,410 @@
+{{ define "main" }}
+<div class="hx:mx-auto hx:flex hextra-max-page-width">
+  {{ partial "sidebar.html" (dict "context" . "disableSidebar" true) }}
+  <main
+    id="content"
+    class="hx:w-full hx:break-words hx:min-h-[calc(100vh-var(--hextra-navbar-height))] hx:min-w-0 hx:pb-12 hx:pt-6 hx:md:pt-10 hx:pl-[max(env(safe-area-inset-left),1.5rem)] hx:pr-[max(env(safe-area-inset-right),1.5rem)]"
+  >
+    {{ partial "custom/page-begin.html" . }}
+    <div class="vmlab-page">
+      {{ partial "custom/content-begin.html" . }}
+
+      <!-- Hero Section -->
+      <section class="vmlab-section vmlab-hero-wrap">
+        <div class="vmlab-hero-backdrop" aria-hidden="true"></div>
+        <div class="vmlab-hero-inner">
+          <div class="vmlab-pill">
+            <span class="vmlab-pill-dot" aria-hidden="true"></span>
+            <span>Pure Go &middot; Libvirt RPC &middot; Zero CGO</span>
+          </div>
+
+          <h1>
+            Manage <span class="vmlab-gradient-text">virt-manager</span> labs as a single unit.
+          </h1>
+
+          <p class="vmlab-lead">
+            <code>vmlab</code> groups and orchestrates KVM/QEMU libvirt virtual machines using native domain XML metadata, preserving complete compatibility with <code>virt-manager</code> and <code>virsh</code>.
+          </p>
+
+          <div class="vmlab-actions">
+            <a class="vmlab-btn vmlab-btn-primary" href="{{ "docs/" | relURL }}">
+              <span>Get Started</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <path d="M5 12h14"/>
+                <path d="m12 5 7 7-7 7"/>
+              </svg>
+            </a>
+            <a class="vmlab-btn vmlab-btn-secondary" href="{{ "docs/commands/" | relURL }}">CLI Reference</a>
+            <a class="vmlab-btn vmlab-btn-secondary" href="https://github.com/The-darknova/vmlab">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+              </svg>
+              <span>GitHub</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Interactive Tabbed Terminal Showcase -->
+        <div class="vmlab-terminal" data-vmlab-terminal>
+          <div class="vmlab-terminal-bar">
+            <div class="vmlab-terminal-left">
+              <span class="vmlab-dots" aria-hidden="true">
+                <span class="vmlab-dot vmlab-dot-red"></span>
+                <span class="vmlab-dot vmlab-dot-amber"></span>
+                <span class="vmlab-dot vmlab-dot-green"></span>
+              </span>
+              <span class="vmlab-terminal-title">qemu:///system</span>
+            </div>
+
+            <div class="vmlab-tabs" role="tablist" aria-label="vmlab CLI examples">
+              <button
+                type="button"
+                class="vmlab-tab"
+                role="tab"
+                id="tab-grouping"
+                aria-selected="true"
+                aria-controls="panel-grouping"
+                tabindex="0"
+                data-tab-target="panel-grouping"
+                data-copy="vmlab group add ncortex ncortex-kali debian13 && vmlab group ls"
+              >Grouping</button>
+              <button
+                type="button"
+                class="vmlab-tab"
+                role="tab"
+                id="tab-inventory"
+                aria-selected="false"
+                aria-controls="panel-inventory"
+                tabindex="-1"
+                data-tab-target="panel-inventory"
+                data-copy="vmlab ls --group ncortex"
+              >Inventory</button>
+              <button
+                type="button"
+                class="vmlab-tab"
+                role="tab"
+                id="tab-json"
+                aria-selected="false"
+                aria-controls="panel-json"
+                tabindex="-1"
+                data-tab-target="panel-json"
+                data-copy="vmlab ls --json"
+              >JSON Output</button>
+            </div>
+
+            <button type="button" class="vmlab-copy-btn" data-copy-btn aria-label="Copy command">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span data-copy-label>Copy</span>
+            </button>
+          </div>
+
+          <div class="vmlab-terminal-body">
+            <div id="panel-grouping" role="tabpanel" aria-labelledby="tab-grouping" class="vmlab-panel">
+              <pre><code><span class="vmlab-prompt">$</span> vmlab group add ncortex ncortex-kali debian13
+<span class="vmlab-ok">Added ncortex-kali to group "ncortex".</span>
+<span class="vmlab-ok">Added debian13 to group "ncortex".</span>
+
+<span class="vmlab-prompt">$</span> vmlab group ls
+<span class="vmlab-head">GROUP    VMS  RUNNING  MEMBERS</span>
+ncortex  2    1        debian13,ncortex-kali</code></pre>
+            </div>
+
+            <div id="panel-inventory" role="tabpanel" aria-labelledby="tab-inventory" class="vmlab-panel" hidden>
+              <pre><code><span class="vmlab-prompt">$</span> vmlab ls --group ncortex
+<span class="vmlab-head">NAME          STATE     GROUPS   VCPU  MEMORY</span>
+debian13      shut off  ncortex  2     4096 MiB
+ncortex-kali  running   ncortex  4     8192 MiB
+
+<span class="vmlab-prompt">$</span> vmlab ls --ungrouped
+<span class="vmlab-head">NAME         STATE     GROUPS  VCPU  MEMORY</span>
+mdfk-zeus    shut off  -       4     8192 MiB</code></pre>
+            </div>
+
+            <div id="panel-json" role="tabpanel" aria-labelledby="tab-json" class="vmlab-panel" hidden>
+              <pre><code><span class="vmlab-prompt">$</span> vmlab ls --json
+[
+  {
+    <span class="vmlab-key">"name"</span>: <span class="vmlab-str">"ncortex-kali"</span>,
+    <span class="vmlab-key">"uuid"</span>: <span class="vmlab-str">"22222222-2222-2222-2222-222222222222"</span>,
+    <span class="vmlab-key">"state"</span>: <span class="vmlab-str">"running"</span>,
+    <span class="vmlab-key">"groups"</span>: [<span class="vmlab-str">"ncortex"</span>, <span class="vmlab-str">"pentest"</span>],
+    <span class="vmlab-key">"vcpus"</span>: <span class="vmlab-ok">4</span>,
+    <span class="vmlab-key">"memory_kib"</span>: <span class="vmlab-ok">8388608</span>
+  }
+]</code></pre>
+            </div>
+          </div>
+          <span class="vmlab-sr-only" aria-live="polite" data-copy-live></span>
+        </div>
+      </section>
+
+      <!-- Asymmetric Bento Feature Grid -->
+      <section class="vmlab-section">
+        <div class="vmlab-section-head">
+          <span class="vmlab-eyebrow">Built for KVM Engineers</span>
+          <h2>Fast, predictable lab workflows without extra daemons</h2>
+          <p>A single static Go binary talking directly to libvirt over UNIX domain sockets.</p>
+        </div>
+
+        <div class="vmlab-bento">
+          <article class="vmlab-card vmlab-bento-wide">
+            <div class="vmlab-card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                <path d="M2 17l10 5 10-5"/>
+                <path d="M2 12l10 5 10-5"/>
+              </svg>
+            </div>
+            <h3>Pure-Go Libvirt RPC</h3>
+            <p>Powered by <code>go-libvirt</code> directly over UNIX sockets with zero CGO dependencies, no C headers, and zero fragile <code>virsh</code> stdout parsing.</p>
+          </article>
+
+          <article class="vmlab-card vmlab-bento-wide">
+            <div class="vmlab-card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="3" width="7" height="7" rx="1"/>
+                <rect x="3" y="14" width="7" height="7" rx="1"/>
+                <rect x="14" y="14" width="7" height="7" rx="1"/>
+              </svg>
+            </div>
+            <h3>Native XML Grouping</h3>
+            <p>Group assignments live inside each VM's native libvirt <code>&lt;metadata&gt;</code> block, surviving hardware edits and renames in <code>virt-manager</code>.</p>
+          </article>
+
+          <article class="vmlab-card vmlab-bento-quarter">
+            <div class="vmlab-card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 17l6-6-6-6"/>
+                <path d="M12 19h8"/>
+              </svg>
+            </div>
+            <h3>Modular Socket Discovery</h3>
+            <p>Finds <code>virtqemud-sock</code> and <code>libvirt-sock</code> automatically with Polkit auth.</p>
+          </article>
+
+          <article class="vmlab-card vmlab-bento-quarter">
+            <div class="vmlab-card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 12l2 2 4-4"/>
+                <circle cx="12" cy="12" r="9"/>
+              </svg>
+            </div>
+            <h3>Safe &amp; Idempotent</h3>
+            <p>Pre-validates every VM name before writing and removes empty XML blocks cleanly.</p>
+          </article>
+
+          <article class="vmlab-card vmlab-bento-quarter">
+            <div class="vmlab-card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M16 18l6-6-6-6"/>
+                <path d="M8 6l-6 6 6 6"/>
+              </svg>
+            </div>
+            <h3>First-Class JSON</h3>
+            <p>Pass <code>--json</code> on every command for clean scripting and pipeline automation.</p>
+          </article>
+
+          <article class="vmlab-card vmlab-bento-quarter">
+            <div class="vmlab-card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 3v18"/>
+                <path d="M3 12h18"/>
+              </svg>
+            </div>
+            <h3>URI Precedence</h3>
+            <p>Targets <code>--uri</code>, <code>VMLAB_URI</code>, <code>LIBVIRT_DEFAULT_URI</code>, or <code>qemu:///system</code>.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Architecture Split Card -->
+      <section class="vmlab-section">
+        <div class="vmlab-split">
+          <div class="vmlab-split-copy">
+            <span class="vmlab-eyebrow">Zero-Drift Design</span>
+            <h2>No sidecar database. Libvirt is the source of truth.</h2>
+            <p>
+              Instead of maintaining a separate SQLite or YAML inventory that drifts out of sync when you edit VMs in <code>virt-manager</code>, <code>vmlab</code> stores group metadata directly inside libvirt under <code>https://vmlab.dev/xmlns/v1</code>.
+            </p>
+            <ul class="vmlab-checklist">
+              <li>
+                <span class="vmlab-check-mark" aria-hidden="true">&#10003;</span>
+                <span>Zero VM hardware mutations: only domain metadata is touched</span>
+              </li>
+              <li>
+                <span class="vmlab-check-mark" aria-hidden="true">&#10003;</span>
+                <span>Persists seamlessly for both running and shut-off domains</span>
+              </li>
+              <li>
+                <span class="vmlab-check-mark" aria-hidden="true">&#10003;</span>
+                <span>Supports multiple groups per VM with deterministic sorting</span>
+              </li>
+            </ul>
+            <a class="vmlab-btn vmlab-btn-secondary" href="{{ "docs/architecture/" | relURL }}">Read Architecture Docs</a>
+          </div>
+
+          <div class="vmlab-terminal vmlab-terminal-compact" role="region" aria-label="libvirt domain metadata XML example">
+            <div class="vmlab-terminal-bar">
+              <div class="vmlab-terminal-left">
+                <span class="vmlab-dots" aria-hidden="true">
+                  <span class="vmlab-dot vmlab-dot-red"></span>
+                  <span class="vmlab-dot vmlab-dot-amber"></span>
+                  <span class="vmlab-dot vmlab-dot-green"></span>
+                </span>
+                <span class="vmlab-terminal-title">virsh dumpxml debian13 (excerpt)</span>
+              </div>
+            </div>
+            <div class="vmlab-terminal-body">
+              <pre><code>&lt;domain type='kvm'&gt;
+  &lt;name&gt;debian13&lt;/name&gt;
+  &lt;metadata&gt;
+    <span class="vmlab-prompt">&lt;vmlab:meta xmlns:vmlab="https://vmlab.dev/xmlns/v1"&gt;</span>
+      &lt;vmlab:groups&gt;
+        &lt;vmlab:group&gt;lab&lt;/vmlab:group&gt;
+        &lt;vmlab:group&gt;ncortex&lt;/vmlab:group&gt;
+      &lt;/vmlab:groups&gt;
+    <span class="vmlab-prompt">&lt;/vmlab:meta&gt;</span>
+  &lt;/metadata&gt;
+&lt;/domain&gt;</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CLI Quick-Glance Grid -->
+      <section class="vmlab-section">
+        <div class="vmlab-section-head">
+          <span class="vmlab-eyebrow">Command Surface</span>
+          <h2>Simple, predictable Cobra subcommands</h2>
+          <p>Every subcommand ships with examples, strict validation, and table or JSON output.</p>
+        </div>
+
+        <div class="vmlab-cmd-grid">
+          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-ls" | relURL }}">
+            <code>vmlab ls</code>
+            <span>List all VMs, power state, groups, vCPU, and memory</span>
+          </a>
+          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-ls" | relURL }}">
+            <code>vmlab ls --group &lt;g&gt;</code>
+            <span>Filter domains assigned to a specific lab group</span>
+          </a>
+          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-ls" | relURL }}">
+            <code>vmlab ls --ungrouped</code>
+            <span>Find domains not yet assigned to any vmlab group</span>
+          </a>
+          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-group-add-group-vm" | relURL }}">
+            <code>vmlab group add &lt;g&gt; &lt;vm&gt;...</code>
+            <span>Assign one or more VMs to a group idempotently</span>
+          </a>
+          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-group-rm-group-vm" | relURL }}">
+            <code>vmlab group rm &lt;g&gt; &lt;vm&gt;...</code>
+            <span>Remove VMs and prune empty domain XML metadata</span>
+          </a>
+          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-group-ls" | relURL }}">
+            <code>vmlab group ls</code>
+            <span>Aggregate groups with total count, running count, and members</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Roadmap Strip -->
+      <section class="vmlab-section">
+        <div class="vmlab-section-head">
+          <span class="vmlab-eyebrow">Roadmap</span>
+          <h2>Focused phases, real hypervisor verification</h2>
+        </div>
+
+        <div class="vmlab-roadmap">
+          <article class="vmlab-card">
+            <span class="vmlab-status-badge vmlab-status-shipped">Shipped</span>
+            <h3>Foundation &amp; Group Metadata</h3>
+            <p>Pure-Go libvirt RPC client, modular socket discovery, <code>vmlab ls</code> (with <code>--group</code> and <code>--ungrouped</code>), and <code>vmlab group add/rm/ls</code>.</p>
+            <a class="vmlab-card-link" href="{{ "docs/commands/" | relURL }}">Explore CLI Reference &rarr;</a>
+          </article>
+
+          <article class="vmlab-card">
+            <span class="vmlab-status-badge vmlab-status-active">In Progress</span>
+            <h3>Group Lifecycle, Metrics &amp; SSH</h3>
+            <p>Upcoming Phase 2 capabilities: group <code>start/stop/restart/status</code>, parallel resource and connectivity checks, and direct <code>vmlab ssh &lt;vm&gt;</code>.</p>
+            <a class="vmlab-card-link" href="{{ "docs/roadmap/" | relURL }}">View Full Roadmap &rarr;</a>
+          </article>
+        </div>
+      </section>
+
+      {{ partial "custom/content-end.html" . }}
+    </div>
+    {{ partial "custom/page-end.html" . }}
+  </main>
+</div>
+
+<script>
+(() => {
+  const root = document.querySelector("[data-vmlab-terminal]");
+  if (!root) return;
+
+  const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
+  const panels = Array.from(root.querySelectorAll('[role="tabpanel"]'));
+  const copyBtn = root.querySelector("[data-copy-btn]");
+  const copyLabel = root.querySelector("[data-copy-label]");
+  const copyLive = root.querySelector("[data-copy-live]");
+
+  let activeCopy = tabs[0]?.dataset.copy || "";
+  let resetTimer;
+
+  function activateTab(tab, focus) {
+    const targetId = tab.dataset.tabTarget;
+    tabs.forEach((item) => {
+      const selected = item === tab;
+      item.setAttribute("aria-selected", selected ? "true" : "false");
+      item.setAttribute("tabindex", selected ? "0" : "-1");
+    });
+    panels.forEach((panel) => {
+      panel.hidden = panel.id !== targetId;
+    });
+    activeCopy = tab.dataset.copy || "";
+    if (focus) tab.focus();
+  }
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => activateTab(tab, false));
+    tab.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        activateTab(tabs[(index + 1) % tabs.length], true);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        activateTab(tabs[(index - 1 + tabs.length) % tabs.length], true);
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        activateTab(tabs[0], true);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        activateTab(tabs[tabs.length - 1], true);
+      }
+    });
+  });
+
+  if (copyBtn && navigator.clipboard) {
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(activeCopy);
+        copyLabel.textContent = "Copied";
+        copyLive.textContent = "Copied command to clipboard";
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => {
+          copyLabel.textContent = "Copy";
+          copyLive.textContent = "";
+        }, 1800);
+      } catch (_) {
+        copyLabel.textContent = "Copy";
+      }
+    });
+  }
+})();
+</script>
+{{ end }}

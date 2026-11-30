@@ -6,12 +6,12 @@
   --vmlab-bg-light: #f8fafc;
   --vmlab-bg-dark: #090d16;
   --vmlab-surface-light: #ffffff;
-  --vmlab-surface-dark: #111827;
+  --vmlab-surface-dark: #0f172a;
   --vmlab-surface-subtle-light: #f1f5f9;
-  --vmlab-surface-subtle-dark: #162032;
+  --vmlab-surface-subtle-dark: #162033;
 
   --vmlab-text-light: #0f172a;
-  --vmlab-text-dark: #f1f5f9;
+  --vmlab-text-dark: #f8fafc;
   --vmlab-muted-light: #334155;
   --vmlab-muted-dark: #cbd5e1;
 
@@ -31,7 +31,7 @@
   --vmlab-pill-bg-light: #e0f2fe;
   --vmlab-pill-bg-dark: #0c2d48;
   --vmlab-pill-text-light: #075985;
-  --vmlab-pill-text-dark: #7dd3fc;
+  --vmlab-pill-text-dark: #bae6fd;
 
   --vmlab-bg: var(--vmlab-bg-light);
   --vmlab-surface: var(--vmlab-surface-light);
@@ -77,7 +77,6 @@
   }
 }
 
-/* Keep theme tokens synced with Hextra's manual theme switcher */
 html.light {
   color-scheme: light;
 }
@@ -86,43 +85,69 @@ html.dark {
   color-scheme: dark;
 }
 
+.vmlab-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .vmlab-page {
   width: 100%;
   color: var(--vmlab-text);
-  padding-block: 1rem 4rem;
+  padding-block: 0.5rem 2.5rem;
 }
 
 .vmlab-section {
   max-width: 72rem;
   margin-inline: auto;
-  padding-inline: 1rem;
 }
 
 .vmlab-section + .vmlab-section {
-  margin-top: 4rem;
+  margin-top: 4.5rem;
 }
 
-/* Hero */
-.vmlab-hero {
+/* Open-Canvas Hero */
+.vmlab-hero-wrap {
   position: relative;
+  padding-top: 2rem;
+}
+
+.vmlab-hero-backdrop {
+  position: absolute;
+  inset: -1.5rem -1rem 3rem;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 2rem;
+  background-image:
+    radial-gradient(55% 65% at 50% 0%, color-mix(in oklab, var(--vmlab-accent) 18%, transparent), transparent 70%),
+    radial-gradient(45% 55% at 85% 20%, color-mix(in oklab, var(--vmlab-indigo) 16%, transparent), transparent 72%),
+    radial-gradient(color-mix(in oklab, var(--vmlab-border) 32%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+}
+
+.vmlab-hero-inner {
+  position: relative;
+  z-index: 1;
   text-align: center;
-  padding: 3rem 1.5rem 2.5rem;
-  border-radius: 1.5rem;
-  border: 1px solid color-mix(in oklab, var(--vmlab-border) 55%, transparent);
-  background:
-    radial-gradient(60% 70% at 20% 0%, color-mix(in oklab, var(--vmlab-accent) 16%, transparent), transparent 70%),
-    radial-gradient(55% 65% at 85% 10%, color-mix(in oklab, var(--vmlab-indigo) 16%, transparent), transparent 70%),
-    var(--vmlab-surface);
-  box-shadow: 0 20px 50px -24px color-mix(in oklab, #020617 28%, transparent);
+  max-width: 52rem;
+  margin-inline: auto;
+  padding-inline: 0.5rem;
 }
 
 .vmlab-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0.9rem;
+  gap: 0.55rem;
+  padding: 0.38rem 0.95rem;
   border-radius: 9999px;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   background-color: var(--vmlab-pill-bg);
@@ -130,18 +155,25 @@ html.dark {
   border: 1px solid color-mix(in oklab, var(--vmlab-accent) 45%, transparent);
 }
 
-.vmlab-hero h1 {
-  margin: 1.25rem auto 1rem;
-  max-width: 18ch;
-  font-size: clamp(2.1rem, 4.4vw, 3.65rem);
+.vmlab-pill-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--vmlab-accent);
+}
+
+.vmlab-hero-inner h1 {
+  margin: 1.35rem auto 1rem;
+  max-width: 17ch;
+  font-size: clamp(2.25rem, 5vw, 4rem);
   font-weight: 800;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
   color: var(--vmlab-text);
 }
 
 .vmlab-gradient-text {
-  background: linear-gradient(120deg, var(--vmlab-accent) 0%, var(--vmlab-indigo) 100%);
+  background: linear-gradient(115deg, var(--vmlab-accent) 0%, var(--vmlab-indigo) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -149,17 +181,29 @@ html.dark {
 
 .vmlab-lead {
   margin: 0 auto 2rem;
-  max-width: 60ch;
-  font-size: clamp(1.02rem, 1.4vw, 1.18rem);
+  max-width: 58ch;
+  font-size: clamp(1.02rem, 1.45vw, 1.18rem);
   line-height: 1.65;
   color: var(--vmlab-muted);
+}
+
+.vmlab-lead code,
+.vmlab-card code,
+.vmlab-split-copy code {
+  padding: 0.14rem 0.42rem;
+  border-radius: 0.38rem;
+  font-size: 0.88em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  background-color: var(--vmlab-surface-subtle);
+  color: var(--vmlab-text);
+  border: 1px solid color-mix(in oklab, var(--vmlab-border) 55%, transparent);
 }
 
 .vmlab-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.9rem;
+  gap: 0.85rem;
 }
 
 .vmlab-btn {
@@ -178,7 +222,10 @@ html.dark {
 }
 
 .vmlab-btn:focus-visible,
-.vmlab-card-link:focus-visible {
+.vmlab-card-link:focus-visible,
+.vmlab-tab:focus-visible,
+.vmlab-copy-btn:focus-visible,
+.vmlab-cmd-item:focus-visible {
   outline: 3px solid var(--vmlab-accent);
   outline-offset: 3px;
 }
@@ -194,7 +241,7 @@ html.dark {
 }
 
 .vmlab-btn-secondary {
-  background-color: var(--vmlab-surface-subtle);
+  background-color: var(--vmlab-surface);
   color: var(--vmlab-text);
   border-color: var(--vmlab-border);
 }
@@ -204,27 +251,44 @@ html.dark {
   transform: translateY(-1px);
 }
 
-/* Terminal Preview */
+/* Interactive Tabbed Terminal Window */
 .vmlab-terminal {
+  position: relative;
+  z-index: 1;
   color-scheme: dark;
-  margin: 2.5rem auto 0;
-  max-width: 52rem;
-  text-align: left;
-  border-radius: 1rem;
+  margin: 2.75rem auto 0;
+  max-width: 56rem;
+  border-radius: 1.1rem;
   overflow: hidden;
   background-color: #0b1120;
   color: #e2e8f0;
   border: 1px solid #334155;
-  box-shadow: 0 24px 48px -20px rgba(2, 6, 23, 0.65);
+  box-shadow: 0 28px 60px -24px rgba(2, 6, 23, 0.72);
+}
+
+.vmlab-terminal-compact {
+  margin: 0;
+  max-width: 100%;
 }
 
 .vmlab-terminal-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  padding: 0.7rem 1rem;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
   background-color: #111827;
   border-bottom: 1px solid #1e293b;
+}
+
+.vmlab-terminal-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.vmlab-terminal-title {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.78rem;
   color: #94a3b8;
@@ -232,12 +296,12 @@ html.dark {
 
 .vmlab-dots {
   display: inline-flex;
-  gap: 0.4rem;
+  gap: 0.42rem;
 }
 
 .vmlab-dot {
-  width: 0.7rem;
-  height: 0.7rem;
+  width: 0.68rem;
+  height: 0.68rem;
   border-radius: 9999px;
 }
 
@@ -245,67 +309,134 @@ html.dark {
 .vmlab-dot-amber { background-color: #fbbf24; }
 .vmlab-dot-green { background-color: #34d399; }
 
-.vmlab-terminal pre {
+.vmlab-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 0.6rem;
+  background-color: #090d16;
+  border: 1px solid #1e293b;
+}
+
+.vmlab-tab {
+  min-block-size: 32px;
+  padding: 0.28rem 0.75rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.vmlab-tab:hover {
+  color: #ffffff;
+}
+
+.vmlab-tab[aria-selected="true"] {
+  background-color: #1e293b;
+  color: #38bdf8;
+}
+
+.vmlab-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: 32px;
+  padding: 0.28rem 0.68rem;
+  border-radius: 0.48rem;
+  border: 1px solid #334155;
+  background-color: #1e293b;
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vmlab-copy-btn:hover {
+  border-color: #38bdf8;
+}
+
+.vmlab-terminal-body pre {
   margin: 0;
-  padding: 1.15rem 1.25rem;
+  padding: 1.25rem 1.35rem;
   overflow-x: auto;
   background: transparent;
   color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.86rem;
-  line-height: 1.6;
+  line-height: 1.65;
+  text-align: left;
 }
 
-.vmlab-prompt {
-  color: #38bdf8;
-  font-weight: 700;
-}
-
-.vmlab-dim {
-  color: #94a3b8;
-}
-
-.vmlab-ok {
-  color: #4ade80;
-}
+.vmlab-prompt { color: #38bdf8; font-weight: 700; }
+.vmlab-head { color: #94a3b8; font-weight: 600; }
+.vmlab-ok { color: #4ade80; }
+.vmlab-key { color: #7dd3fc; }
+.vmlab-str { color: #a5f3fc; }
 
 /* Section Headers */
 .vmlab-section-head {
   text-align: center;
   max-width: 44rem;
-  margin: 0 auto 2rem;
+  margin: 0 auto 2.25rem;
+}
+
+.vmlab-eyebrow {
+  display: inline-block;
+  margin-bottom: 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vmlab-accent);
 }
 
 .vmlab-section-head h2 {
-  font-size: clamp(1.55rem, 2.8vw, 2.2rem);
-  font-weight: 750;
-  letter-spacing: -0.02em;
-  color: var(--vmlab-text);
   margin: 0 0 0.65rem;
+  font-size: clamp(1.6rem, 2.9vw, 2.25rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+  color: var(--vmlab-text);
 }
 
 .vmlab-section-head p {
   margin: 0;
-  color: var(--vmlab-muted);
   font-size: 1rem;
   line-height: 1.6;
+  color: var(--vmlab-muted);
 }
 
-/* Bento Feature Grid */
-.vmlab-grid {
+/* Asymmetric 12-Col Bento Grid */
+.vmlab-bento {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+
+.vmlab-bento-wide {
+  grid-column: span 6;
+}
+
+.vmlab-bento-quarter {
+  grid-column: span 3;
 }
 
 @media (max-width: 960px) {
-  .vmlab-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .vmlab-bento-wide,
+  .vmlab-bento-quarter {
+    grid-column: span 6;
   }
 }
 
 @media (max-width: 640px) {
-  .vmlab-grid {
-    grid-template-columns: 1fr;
+  .vmlab-bento-wide,
+  .vmlab-bento-quarter {
+    grid-column: span 12;
   }
 }
 
@@ -313,10 +444,10 @@ html.dark {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  padding: 1.4rem;
+  padding: 1.45rem;
   border-radius: 1rem;
   background-color: var(--vmlab-surface);
-  border: 1px solid var(--vmlab-border);
+  border: 1px solid color-mix(in oklab, var(--vmlab-border) 68%, transparent);
   transition: transform 150ms ease, border-color 150ms ease;
 }
 
@@ -329,12 +460,12 @@ html.dark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  border-radius: 0.65rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.7rem;
   background-color: var(--vmlab-pill-bg);
   color: var(--vmlab-pill-text);
-  border: 1px solid color-mix(in oklab, var(--vmlab-accent) 40%, transparent);
+  border: 1px solid color-mix(in oklab, var(--vmlab-accent) 42%, transparent);
 }
 
 .vmlab-card h3 {
@@ -351,57 +482,108 @@ html.dark {
   color: var(--vmlab-muted);
 }
 
-/* Two-Column Architecture Split */
+/* Split Architecture Showcase */
 .vmlab-split {
   display: grid;
   grid-template-columns: 1.05fr 1fr;
-  gap: 1.75rem;
+  gap: 2rem;
   align-items: center;
   padding: 2rem;
   border-radius: 1.25rem;
   background-color: var(--vmlab-surface);
-  border: 1px solid var(--vmlab-border);
+  border: 1px solid color-mix(in oklab, var(--vmlab-border) 68%, transparent);
 }
 
-@media (max-width: 860px) {
+@media (max-width: 900px) {
   .vmlab-split {
     grid-template-columns: 1fr;
     padding: 1.35rem;
   }
 }
 
-.vmlab-split h2 {
+.vmlab-split-copy h2 {
   margin: 0 0 0.75rem;
-  font-size: clamp(1.4rem, 2.4vw, 1.85rem);
-  font-weight: 750;
+  font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   color: var(--vmlab-text);
 }
 
-.vmlab-split p {
-  margin: 0 0 1rem;
+.vmlab-split-copy p {
+  margin: 0 0 1.15rem;
   color: var(--vmlab-muted);
   line-height: 1.65;
 }
 
 .vmlab-checklist {
   list-style: none;
-  margin: 0 0 1.25rem;
+  margin: 0 0 1.4rem;
   padding: 0;
   display: grid;
-  gap: 0.55rem;
+  gap: 0.6rem;
 }
 
 .vmlab-checklist li {
   display: flex;
   align-items: flex-start;
-  gap: 0.55rem;
+  gap: 0.6rem;
   color: var(--vmlab-text);
-  font-size: 0.94rem;
+  font-size: 0.95rem;
 }
 
 .vmlab-check-mark {
   color: var(--vmlab-accent);
   font-weight: 700;
+}
+
+/* Command Surface Grid */
+.vmlab-cmd-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 920px) {
+  .vmlab-cmd-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .vmlab-cmd-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.vmlab-cmd-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: 0.9rem;
+  text-decoration: none;
+  background-color: var(--vmlab-surface);
+  border: 1px solid color-mix(in oklab, var(--vmlab-border) 68%, transparent);
+  transition: transform 150ms ease, border-color 150ms ease;
+}
+
+.vmlab-cmd-item:hover {
+  transform: translateY(-2px);
+  border-color: var(--vmlab-accent);
+}
+
+.vmlab-cmd-item code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--vmlab-accent);
+}
+
+.vmlab-cmd-item span {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--vmlab-muted);
 }
 
 /* Roadmap Strip */
@@ -421,12 +603,12 @@ html.dark {
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  padding: 0.2rem 0.65rem;
+  padding: 0.24rem 0.7rem;
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   border: 1px solid var(--vmlab-border);
   background-color: var(--vmlab-pill-bg);
   color: var(--vmlab-pill-text);
@@ -437,7 +619,7 @@ html.dark {
   align-items: center;
   gap: 0.35rem;
   margin-top: auto;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   font-weight: 600;
   color: var(--vmlab-accent);
   text-decoration: none;
@@ -447,27 +629,31 @@ html.dark {
   text-decoration: underline;
 }
 
-/* Motion and High Contrast Preferences */
 @media (prefers-reduced-motion: reduce) {
   .vmlab-btn,
-  .vmlab-card {
+  .vmlab-card,
+  .vmlab-cmd-item,
+  .vmlab-tab {
     transition: none;
   }
   .vmlab-btn-primary:hover,
   .vmlab-btn-secondary:hover,
-  .vmlab-card:hover {
+  .vmlab-card:hover,
+  .vmlab-cmd-item:hover {
     transform: none;
   }
 }
 
 @media (forced-colors: active) {
-  .vmlab-hero,
   .vmlab-card,
   .vmlab-split,
   .vmlab-terminal,
+  .vmlab-cmd-item,
   .vmlab-btn,
   .vmlab-pill,
-  .vmlab-status-badge {
+  .vmlab-status-badge,
+  .vmlab-tab,
+  .vmlab-copy-btn {
     border: 1px solid CanvasText;
     box-shadow: none;
     background-image: none;
@@ -479,7 +665,10 @@ html.dark {
   }
 
   .vmlab-btn:focus-visible,
-  .vmlab-card-link:focus-visible {
+  .vmlab-card-link:focus-visible,
+  .vmlab-tab:focus-visible,
+  .vmlab-copy-btn:focus-visible,
+  .vmlab-cmd-item:focus-visible {
     outline: 3px solid Highlight;
     outline-offset: 3px;
   }
