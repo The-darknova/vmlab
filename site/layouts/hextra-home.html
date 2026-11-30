@@ -75,13 +75,24 @@
                 type="button"
                 class="vmlab-tab"
                 role="tab"
-                id="tab-inventory"
+                id="tab-lifecycle"
                 aria-selected="false"
-                aria-controls="panel-inventory"
+                aria-controls="panel-lifecycle"
                 tabindex="-1"
-                data-tab-target="panel-inventory"
-                data-copy="vmlab ls --group ncortex"
-              >Inventory</button>
+                data-tab-target="panel-lifecycle"
+                data-copy="vmlab start ncortex && vmlab stop ncortex --wait"
+              >Lifecycle</button>
+              <button
+                type="button"
+                class="vmlab-tab"
+                role="tab"
+                id="tab-top-ssh"
+                aria-selected="false"
+                aria-controls="panel-top-ssh"
+                tabindex="-1"
+                data-tab-target="panel-top-ssh"
+                data-copy="vmlab top ncortex && vmlab ssh kali@ncortex-kali"
+              >Top &amp; SSH</button>
               <button
                 type="button"
                 class="vmlab-tab"
@@ -91,8 +102,8 @@
                 aria-controls="panel-json"
                 tabindex="-1"
                 data-tab-target="panel-json"
-                data-copy="vmlab ls --json"
-              >JSON Output</button>
+                data-copy="vmlab top --json"
+              >JSON</button>
             </div>
 
             <button type="button" class="vmlab-copy-btn" data-copy-btn aria-label="Copy command">
@@ -115,28 +126,37 @@
 ncortex  2    1        debian13,ncortex-kali</code></pre>
             </div>
 
-            <div id="panel-inventory" role="tabpanel" aria-labelledby="tab-inventory" class="vmlab-panel" hidden>
-              <pre><code><span class="vmlab-prompt">$</span> vmlab ls --group ncortex
-<span class="vmlab-head">NAME          STATE     GROUPS   VCPU  MEMORY</span>
-debian13      shut off  ncortex  2     4096 MiB
-ncortex-kali  running   ncortex  4     8192 MiB
+            <div id="panel-lifecycle" role="tabpanel" aria-labelledby="tab-lifecycle" class="vmlab-panel" hidden>
+              <pre><code><span class="vmlab-prompt">$</span> vmlab start ncortex
+<span class="vmlab-head">VM            ACTION  STATUS   STATE    MESSAGE</span>
+debian13      start   ok       running  -
+ncortex-kali  start   skipped  running  already running
 
-<span class="vmlab-prompt">$</span> vmlab ls --ungrouped
-<span class="vmlab-head">NAME         STATE     GROUPS  VCPU  MEMORY</span>
-mdfk-zeus    shut off  -       4     8192 MiB</code></pre>
+<span class="vmlab-prompt">$</span> vmlab stop --ungrouped --wait
+<span class="vmlab-head">VM         ACTION  STATUS   STATE     MESSAGE</span>
+mdfk-zeus  stop    skipped  shut off  already shut off</code></pre>
+            </div>
+
+            <div id="panel-top-ssh" role="tabpanel" aria-labelledby="tab-top-ssh" class="vmlab-panel" hidden>
+              <pre><code><span class="vmlab-prompt">$</span> vmlab top ncortex
+<span class="vmlab-head">NAME          STATE    VCPU  CPU%   MEMORY           IP              PROBE (22)</span>
+debian13      running  2     1.8%   539 / 2048 MiB   10.0.0.247      up (0.4ms)
+ncortex-kali  running  4     4.2%   2048 / 8196 MiB  192.168.122.42  up (1.1ms)
+
+<span class="vmlab-prompt">$</span> vmlab ssh kali@ncortex-kali -- uname -r
+6.12.20-amd64</code></pre>
             </div>
 
             <div id="panel-json" role="tabpanel" aria-labelledby="tab-json" class="vmlab-panel" hidden>
-              <pre><code><span class="vmlab-prompt">$</span> vmlab ls --json
+              <pre><code><span class="vmlab-prompt">$</span> vmlab top ncortex --json
 [
   {
     <span class="vmlab-key">"name"</span>: <span class="vmlab-str">"ncortex-kali"</span>,
-    <span class="vmlab-key">"uuid"</span>: <span class="vmlab-str">"22222222-2222-2222-2222-222222222222"</span>,
     <span class="vmlab-key">"state"</span>: <span class="vmlab-str">"running"</span>,
-    <span class="vmlab-key">"groups"</span>: [<span class="vmlab-str">"ncortex"</span>, <span class="vmlab-str">"pentest"</span>],
-    <span class="vmlab-key">"vcpus"</span>: <span class="vmlab-ok">4</span>,
-    <span class="vmlab-key">"memory_kib"</span>: <span class="vmlab-ok">8388608</span>,
-    <span class="vmlab-key">"max_memory_kib"</span>: <span class="vmlab-ok">8388608</span>
+    <span class="vmlab-key">"groups"</span>: [<span class="vmlab-str">"ncortex"</span>],
+    <span class="vmlab-key">"cpu_percent"</span>: <span class="vmlab-ok">4.2</span>,
+    <span class="vmlab-key">"ips"</span>: [<span class="vmlab-str">"192.168.122.42"</span>],
+    <span class="vmlab-key">"probe"</span>: { <span class="vmlab-key">"port"</span>: <span class="vmlab-ok">22</span>, <span class="vmlab-key">"status"</span>: <span class="vmlab-str">"up"</span>, <span class="vmlab-key">"latency_ms"</span>: <span class="vmlab-ok">1.1</span> }
   }
 ]</code></pre>
             </div>
@@ -291,27 +311,39 @@ mdfk-zeus    shut off  -       4     8192 MiB</code></pre>
         <div class="vmlab-cmd-grid">
           <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-ls" | relURL }}">
             <code>vmlab ls</code>
-            <span>List all VMs, power state, groups, vCPU, and memory</span>
-          </a>
-          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-ls" | relURL }}">
-            <code>vmlab ls --group &lt;g&gt;</code>
-            <span>Filter domains assigned to a specific lab group</span>
-          </a>
-          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-ls" | relURL }}">
-            <code>vmlab ls --ungrouped</code>
-            <span>Find domains not yet assigned to any vmlab group</span>
+            <span>List VMs with power state, groups, vCPU, and memory</span>
           </a>
           <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-group-add-group-vm" | relURL }}">
             <code>vmlab group add &lt;g&gt; &lt;vm&gt;...</code>
             <span>Assign one or more VMs to a group idempotently</span>
           </a>
-          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-group-rm-group-vm" | relURL }}">
-            <code>vmlab group rm &lt;g&gt; &lt;vm&gt;...</code>
-            <span>Remove VMs and prune empty domain XML metadata</span>
-          </a>
           <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-group-ls" | relURL }}">
             <code>vmlab group ls</code>
             <span>Aggregate groups with total count, running count, and members</span>
+          </a>
+          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-start-target" | relURL }}">
+            <code>vmlab start [target]</code>
+            <span>Boot shut-off VMs or resume paused VMs concurrently</span>
+          </a>
+          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-stop-target" | relURL }}">
+            <code>vmlab stop [target]</code>
+            <span>Graceful ACPI shutdown, --wait polling, or --force power off</span>
+          </a>
+          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-restart-target" | relURL }}">
+            <code>vmlab restart [target]</code>
+            <span>Reboot running VMs gracefully or via --force reset</span>
+          </a>
+          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-status-target" | relURL }}">
+            <code>vmlab status [target]</code>
+            <span>Aggregate state summary and member table for groups or VMs</span>
+          </a>
+          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-top-target" | relURL }}">
+            <code>vmlab top [target]</code>
+            <span>Parallel CPU%, memory stats, libvirt IPs, and TCP probes</span>
+          </a>
+          <a class="vmlab-cmd-item" href="{{ "docs/commands/#vmlab-ssh-uservm" | relURL }}">
+            <code>vmlab ssh [user@]&lt;vm&gt;</code>
+            <span>Open interactive SSH sessions via discovered libvirt IPs</span>
           </a>
         </div>
       </section>

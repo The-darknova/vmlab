@@ -37,12 +37,16 @@ make check
 # 2. Assign VMs to a group
 ./bin/vmlab group add ncortex ncortex-kali debian13
 
-# 3. Filter VMs by group or inspect ungrouped VMs
-./bin/vmlab ls --group ncortex
-./bin/vmlab ls --ungrouped
+# 3. Inspect group status or start/stop/restart VMs (groups, single VMs, or --ungrouped)
+./bin/vmlab status ncortex
+./bin/vmlab start ncortex
+./bin/vmlab stop ncortex --wait
 
-# 4. Summarize all groups
-./bin/vmlab group ls
+# 4. Monitor live CPU, memory, IPs, and TCP reachability
+./bin/vmlab top ncortex
+
+# 5. Open an interactive SSH session using the discovered IP
+./bin/vmlab ssh kali@ncortex-kali
 ```
 
 ## Connection URI Precedence
@@ -76,5 +80,5 @@ If connecting to `qemu:///system` fails with a permission error on `/run/libvirt
 
 - [CLI Reference](./commands/): Subcommands, flags, validation rules, and JSON schemas
 - [Architecture](./architecture/): Package boundaries, RPC connection flow, and XML metadata schema
-- [Roadmap](./roadmap/): Completed milestones and upcoming Phase 2 capabilities
+- [Roadmap](./roadmap/): Completed Phase 1 and Phase 2 milestones
 - [Changelog](./changelog/): Tagged releases and unreleased changes on `main`
