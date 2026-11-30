@@ -35,10 +35,21 @@ type Domain struct {
 	MaxMemoryKiB uint64   `json:"max_memory_kib"`
 }
 
+// DomainStats holds instantaneous CPU, memory, and power-state telemetry for a VM.
+type DomainStats struct {
+	State         State
+	VCPUs         uint16
+	CPUTimeNs     uint64
+	MemoryUsedKiB uint64
+	MemoryMaxKiB  uint64
+}
+
 // Client abstracts libvirt domain inspection, group metadata, and lifecycle operations.
 type Client interface {
 	ListDomains(ctx context.Context) ([]Domain, error)
 	GetDomain(ctx context.Context, name string) (Domain, error)
+	GetDomainStats(ctx context.Context, name string) (DomainStats, error)
+	GetDomainIPs(ctx context.Context, name string) ([]string, error)
 	SetDomainGroups(ctx context.Context, name string, groups []string) error
 	StartDomain(ctx context.Context, name string) error
 	ShutdownDomain(ctx context.Context, name string) error

@@ -3,6 +3,7 @@ package libvirt
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	golibvirt "github.com/digitalocean/go-libvirt"
@@ -106,5 +107,86 @@ func TestIsNoDomainError(t *testing.T) {
 	}
 	if isNoDomainError(nil) {
 		t.Error("isNoDomainError(nil) = true, want false")
+	}
+}
+
+func TestExtractUsedMemoryKiB(t *testing.T) {
+	t.Parallel()
+
+	t.Run("prefers available minus unused", func(t *testing.T) {
+		t.Parallel()
+		stats := []golibvirt.DomainMemoryStat{
+			{Tag: int32(golibvirt.DomainMemoryStatAvailable), Val: 4000000},
+			{Tag: int32(golibvirt.DomainMemoryStatUnused), Val: 1500000},
+			{Tag: int32(golibvirt.DomainMemoryStatRss), Val: 3000000},
+		}
+		if got := extractUsedMemoryKiB(stats, 4194304, 4194304); got != 2500000 {
+			t.Fatalf("got %d, want 2500000", got)
+		}
+	})
+
+	t.Run("falls back to rss when unused/available unavailable", func(t *testing.T) {
+		t.Parallel()
+		stats := []golibvirt.DomainMemoryStat{
+			{Tag: int32(golibvirt.DomainMemoryStatRss), Val: 2048000},
+		}
+		if got := extractUsedMemoryKiB(stats, 4194304, 4194304); got != 2048000 {
+			t.Fatalf("got %d, want 2048000", got)
+		}
+	})
+
+	t.Run("falls back to DomainGetInfo mem when stats empty", func(t *testing.T) {
+		t.Parallel()
+		if got := extractUsedMemoryKiB(nil, 4194304, 8388608); got != 4194304 {
+			t.Fatalf("got %d, want 4194304", got)
+		}
+	})
+
+	t.Run("clamps to maxMem", func(t *testing.T) {
+		t.Parallel()
+		stats := []golibvirt.DomainMemoryStat{
+			{Tag: int32(golibvirt.DomainMemoryStatRss), Val: 9999999},
+		}
+		if got := extractUsedMemoryKiB(stats, 4194304, 4194304); got != 4194304 {
+			t.Fatalf("got %d, want 4194304", got)
+		}
+	})
+}
+
+func TestFilterAndSortIPs(t *testing.T) {
+	t.Parallel()
+
+	ifaces := []golibvirt.DomainInterface{
+		{
+			Name: "lo",
+			Addrs: []golibvirt.DomainIPAddr{
+				{Addr: "127.0.0.1", Prefix: 8},
+				{Addr: "::1", Prefix: 128},
+			},
+		},
+		{
+			Name: "eth0",
+			Addrs: []golibvirt.DomainIPAddr{
+				{Addr: "fe80::1", Prefix: 64},
+				{Addr: "169.254.10.2", Prefix: 16},
+				{Addr: "fd00::10", Prefix: 64},
+				{Addr: "192.168.122.42", Prefix: 24},
+				{Addr: "0.0.0.0", Prefix: 0},
+				{Addr: "not-an-ip", Prefix: 0},
+			},
+		},
+		{
+			Name: "eth0-dup",
+			Addrs: []golibvirt.DomainIPAddr{
+				{Addr: "192.168.122.42", Prefix: 24},
+				{Addr: "10.0.0.5", Prefix: 24},
+			},
+		},
+	}
+
+	got := filterAndSortIPs(ifaces)
+	want := []string{"10.0.0.5", "192.168.122.42", "fd00::10"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("filterAndSortIPs() = %v, want %v", got, want)
 	}
 }

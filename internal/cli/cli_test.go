@@ -27,6 +27,11 @@ type fakeClient struct {
 	resetErr               map[string]error
 	shutdownPollsToShutOff map[string]int
 	getCounts              map[string]int
+	statsSeq               map[string][]libvirt.DomainStats
+	statsIdx               map[string]int
+	statsErr               map[string]error
+	ips                    map[string][]string
+	ipsErr                 map[string]error
 }
 
 func (f *fakeClient) ListDomains(_ context.Context) ([]libvirt.Domain, error) {
@@ -166,6 +171,54 @@ func (f *fakeClient) Close() error {
 	defer f.mu.Unlock()
 	f.closed = true
 	return nil
+}
+
+func (f *fakeClient) GetDomainStats(_ context.Context, name string) (libvirt.DomainStats, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if err := f.statsErr[name]; err != nil {
+		return libvirt.DomainStats{}, err
+	}
+	if seq := f.statsSeq[name]; len(seq) > 0 {
+		if f.statsIdx == nil {
+			f.statsIdx = make(map[string]int)
+		}
+		idx := f.statsIdx[name]
+		if idx >= len(seq) {
+			idx = len(seq) - 1
+		}
+		f.statsIdx[name]++
+		return seq[idx], nil
+	}
+	for _, d := range f.domains {
+		if d.Name == name {
+			used := d.MemoryKiB
+			if d.State == libvirt.StateShutOff {
+				used = 0
+			}
+			return libvirt.DomainStats{
+				State:         d.State,
+				VCPUs:         d.VCPUs,
+				MemoryUsedKiB: used,
+				MemoryMaxKiB:  d.MaxMemoryKiB,
+			}, nil
+		}
+	}
+	return libvirt.DomainStats{}, fmt.Errorf("%w: %s", libvirt.ErrDomainNotFound, name)
+}
+
+func (f *fakeClient) GetDomainIPs(_ context.Context, name string) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if err := f.ipsErr[name]; err != nil {
+		return nil, err
+	}
+	if ips, ok := f.ips[name]; ok {
+		return slices.Clone(ips), nil
+	}
+	return []string{}, nil
 }
 
 func sampleDomains() []libvirt.Domain {
@@ -807,6 +860,32 @@ func TestHelpOutput(t *testing.T) {
 			excludes: []string{"Connection URI precedence:"},
 			order:    []string{"Global Flags:", "Examples:"},
 		},
+		{
+			name: "top --help",
+			args: []string{"top", "--help"},
+			contains: []string{
+				"Examples:",
+				"--group",
+				"--running",
+				"--interval",
+				"--port",
+				"--probe-timeout",
+				"--no-probe",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Flags:", "Global Flags:", "Examples:"},
+		},
+		{
+			name: "metrics --help",
+			args: []string{"metrics", "--help"},
+			contains: []string{
+				"Examples:",
+				"--interval",
+				"--no-probe",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Flags:", "Global Flags:", "Examples:"},
+		},
 	}
 
 	for _, tc := range cases {
@@ -1266,6 +1345,255 @@ func TestStatusGroup(t *testing.T) {
 			},
 		})
 		cmd.SetArgs([]string{"status", "empty"})
+
+		err := cmd.Execute()
+		if !errors.Is(err, ErrGroupNotFound) {
+			t.Fatalf("got err %v, want ErrGroupNotFound", err)
+		}
+	})
+}
+
+func TestTopCommand(t *testing.T) {
+	t.Parallel()
+
+	t.Run("table output with CPU, memory, IP, and TCP probe", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: sampleDomains(),
+			statsSeq: map[string][]libvirt.DomainStats{
+				"ncortex-kali": {
+					{
+						State:         libvirt.StateRunning,
+						VCPUs:         4,
+						CPUTimeNs:     1_000_000_000,
+						MemoryUsedKiB: 2_097_152,
+						MemoryMaxKiB:  8_388_608,
+					},
+					{
+						State:         libvirt.StateRunning,
+						VCPUs:         4,
+						CPUTimeNs:     1_020_000_000,
+						MemoryUsedKiB: 2_097_152,
+						MemoryMaxKiB:  8_388_608,
+					},
+				},
+			},
+			ips: map[string][]string{
+				"ncortex-kali": {"192.168.122.42", "fd00::42"},
+			},
+		}
+
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+			ProbeFunc: func(_ context.Context, addr string, _ time.Duration) (time.Duration, error) {
+				if addr != "192.168.122.42:22" {
+					return 0, fmt.Errorf("unexpected probe target %q", addr)
+				}
+				return 1450 * time.Microsecond, nil
+			},
+		})
+		cmd.SetArgs([]string{"top", "--interval", "10ms"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+		if !fc.closed {
+			t.Error("expected client.Close() to be called")
+		}
+
+		got := out.String()
+		for _, want := range []string{
+			"NAME", "STATE", "VCPU", "CPU%", "MEMORY", "IP", "PROBE (22)",
+			"debian13", "shut off", "-", "0 / 4096 MiB", "stopped",
+			"ncortex-kali", "running", "2048 / 8192 MiB", "192.168.122.42", "up (1.5ms)",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("output missing %q:\n%s", want, got)
+			}
+		}
+	})
+
+	t.Run("metrics alias and group filtering work", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: sampleDomains(),
+			ips: map[string][]string{
+				"ncortex-kali": {"192.168.122.42"},
+			},
+		}
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+			ProbeFunc: func(_ context.Context, _ string, _ time.Duration) (time.Duration, error) {
+				return time.Millisecond, nil
+			},
+		})
+		cmd.SetArgs([]string{"metrics", "ncortex", "--interval", "0"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+		got := out.String()
+		if !strings.Contains(got, "ncortex-kali") || strings.Contains(got, "debian13") {
+			t.Fatalf("unexpected filtered output:\n%s", got)
+		}
+	})
+
+	t.Run("running filter and empty JSON array", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: []libvirt.Domain{sampleDomains()[0]},
+		}
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"top", "--running", "--json"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+		if strings.TrimSpace(out.String()) != "[]" {
+			t.Fatalf("got %q, want []", out.String())
+		}
+	})
+
+	t.Run("probe states no-probe down and no-ip plus interval 0 json", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: []libvirt.Domain{
+				{
+					Name:         "vm-down",
+					State:        libvirt.StateRunning,
+					Groups:       []string{"lab"},
+					VCPUs:        2,
+					MaxMemoryKiB: 2048 * 1024,
+				},
+				{
+					Name:         "vm-noip",
+					State:        libvirt.StateRunning,
+					Groups:       []string{"lab"},
+					VCPUs:        2,
+					MaxMemoryKiB: 2048 * 1024,
+				},
+			},
+			ips: map[string][]string{
+				"vm-down": {"192.168.122.99"},
+			},
+		}
+
+		t.Run("down and no-ip in JSON with interval 0", func(t *testing.T) {
+			t.Parallel()
+			var out bytes.Buffer
+			cmd := NewRootCmd(Options{
+				Out: &out,
+				ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+					return fc, nil
+				},
+				ProbeFunc: func(_ context.Context, addr string, _ time.Duration) (time.Duration, error) {
+					return 0, errors.New("connection refused")
+				},
+			})
+			cmd.SetArgs([]string{"top", "--group", "lab", "--interval", "0", "--port", "2222", "--json"})
+
+			if err := cmd.Execute(); err != nil {
+				t.Fatalf("Execute() error: %v", err)
+			}
+
+			var decoded []domainMetrics
+			if err := json.Unmarshal(out.Bytes(), &decoded); err != nil {
+				t.Fatalf("invalid JSON: %v\n%s", err, out.String())
+			}
+			if len(decoded) != 2 {
+				t.Fatalf("len(decoded) = %d, want 2", len(decoded))
+			}
+			if decoded[0].CPUPercent != nil {
+				t.Errorf("expected nil CPUPercent when --interval 0, got %v", *decoded[0].CPUPercent)
+			}
+			if decoded[0].Probe.Status != "down" || decoded[0].Probe.Port != 2222 || !strings.Contains(decoded[0].Probe.Error, "connection refused") {
+				t.Errorf("unexpected vm-down probe: %+v", decoded[0].Probe)
+			}
+			if decoded[1].Probe.Status != "no-ip" || decoded[1].IPs == nil || len(decoded[1].IPs) != 0 {
+				t.Errorf("unexpected vm-noip record: %+v", decoded[1])
+			}
+		})
+
+		t.Run("no-probe skips dial", func(t *testing.T) {
+			t.Parallel()
+			probed := false
+			var out bytes.Buffer
+			cmd := NewRootCmd(Options{
+				Out: &out,
+				ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+					return fc, nil
+				},
+				ProbeFunc: func(_ context.Context, _ string, _ time.Duration) (time.Duration, error) {
+					probed = true
+					return 0, nil
+				},
+			})
+			cmd.SetArgs([]string{"top", "--group", "lab", "--interval", "0", "--no-probe"})
+
+			if err := cmd.Execute(); err != nil {
+				t.Fatalf("Execute() error: %v", err)
+			}
+			if probed {
+				t.Fatal("ProbeFunc should not be called when --no-probe is set")
+			}
+			got := out.String()
+			if !strings.Contains(got, "PROBE") || !strings.Contains(got, "skipped") {
+				t.Fatalf("expected skipped probe output:\n%s", got)
+			}
+		})
+	})
+
+	t.Run("validation errors fail before connecting", func(t *testing.T) {
+		t.Parallel()
+		badArgs := [][]string{
+			{"top", "lab", "--group", "lab"},
+			{"top", "-badgroup"},
+			{"top", "--interval", "-1s"},
+			{"top", "--port", "0"},
+			{"top", "--port", "70000"},
+			{"top", "--probe-timeout", "0s"},
+		}
+		for _, args := range badArgs {
+			called := false
+			cmd := NewRootCmd(Options{
+				ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+					called = true
+					return nil, nil
+				},
+			})
+			cmd.SetArgs(args)
+			if err := cmd.Execute(); err == nil {
+				t.Errorf("expected error for args %v", args)
+			}
+			if called {
+				t.Errorf("ClientFactory unexpectedly called for args %v", args)
+			}
+		}
+	})
+
+	t.Run("nonexistent group returns ErrGroupNotFound", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{domains: sampleDomains()}
+		cmd := NewRootCmd(Options{
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"top", "nonexistent"})
 
 		err := cmd.Execute()
 		if !errors.Is(err, ErrGroupNotFound) {

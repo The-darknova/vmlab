@@ -429,18 +429,26 @@ func runGroupLifecycle(
 	domains []libvirt.Domain,
 	fn func(context.Context, libvirt.Domain) lifecycleResult,
 ) []lifecycleResult {
-	results := make([]lifecycleResult, len(domains))
+	return runConcurrent(ctx, domains, fn)
+}
+
+func runConcurrent[T, R any](
+	ctx context.Context,
+	items []T,
+	fn func(context.Context, T) R,
+) []R {
+	results := make([]R, len(items))
 	sem := make(chan struct{}, lifecycleConcurrency)
 	var wg sync.WaitGroup
 
-	for i, dom := range domains {
+	for i, item := range items {
 		wg.Add(1)
-		go func(idx int, d libvirt.Domain) {
+		go func(idx int, v T) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			results[idx] = fn(ctx, d)
-		}(i, dom)
+			results[idx] = fn(ctx, v)
+		}(i, item)
 	}
 
 	wg.Wait()

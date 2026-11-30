@@ -19,5 +19,5 @@ Development of `vmlab` is organized into focused phases, verified with unit test
 | :--- | :--- | :--- |
 | Libvirt domain metadata grouping | Completed | `vmlab group add`, `vmlab group rm`, `vmlab group ls`, `vmlab ls --ungrouped` |
 | Group lifecycle operations | Completed | `vmlab start`, `vmlab stop` (`--force`, `--wait`, `--timeout`), `vmlab restart` (`--force`), `vmlab status` |
-| Parallel resource & connectivity probes | Planned | Concurrent vCPU, memory, IP discovery (`domifaddr` / ARP), and reachability checks (`top` / `metrics`) |
+| Parallel resource & connectivity probes | Completed | `vmlab top` (`metrics`): concurrent vCPU%, memory stats, IP discovery (`lease`/`agent`/`arp`), and TCP reachability checks |
 | Direct SSH convenience command | Planned | `vmlab ssh <vm>` using discovered domain addresses |

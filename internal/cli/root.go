@@ -17,6 +17,9 @@ const defaultPollInterval = 500 * time.Millisecond
 // ClientFactory connects to libvirt for the given URI.
 type ClientFactory func(ctx context.Context, uri string) (libvirt.Client, error)
 
+// ProbeFunc measures TCP reachability latency to addr within timeout.
+type ProbeFunc func(ctx context.Context, addr string, timeout time.Duration) (time.Duration, error)
+
 // Options configures the root vmlab command and its subcommands.
 type Options struct {
 	Out           io.Writer
@@ -24,6 +27,7 @@ type Options struct {
 	ClientFactory ClientFactory
 	Version       string
 	PollInterval  time.Duration
+	ProbeFunc     ProbeFunc
 }
 
 type rootState struct {
@@ -75,6 +79,9 @@ https://the-darknova.github.io/vmlab/xmlns/v1, keeping full compatibility with v
   vmlab start lab
   vmlab stop lab --wait
 
+  # Inspect parallel CPU, memory, IPs, and reachability
+  vmlab top lab
+
   # List all groups and member counts
   vmlab group ls
 
@@ -99,6 +106,7 @@ https://the-darknova.github.io/vmlab/xmlns/v1, keeping full compatibility with v
 		newStartCmd(state),
 		newStatusCmd(state),
 		newStopCmd(state),
+		newTopCmd(state),
 		newVersionCmd(state),
 	)
 

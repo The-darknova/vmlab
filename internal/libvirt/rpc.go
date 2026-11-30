@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"sort"
 	"time"
@@ -233,6 +234,152 @@ func (c *RPCClient) ResetDomain(ctx context.Context, name string) error {
 		return fmt.Errorf("reset domain %q: %w", name, err)
 	}
 	return nil
+}
+
+// GetDomainStats retrieves current vCPU count, cumulative CPU time, and memory usage for name.
+func (c *RPCClient) GetDomainStats(ctx context.Context, name string) (DomainStats, error) {
+	raw, err := c.lookupRawDomain(ctx, name)
+	if err != nil {
+		return DomainStats{}, err
+	}
+
+	state, maxMem, mem, vcpus, cpuTime, err := c.conn.DomainGetInfo(raw)
+	if err != nil {
+		return DomainStats{}, fmt.Errorf("get domain info for %q: %w", name, err)
+	}
+
+	mappedState := MapDomainState(state)
+	var memUsed uint64
+	if mappedState != StateShutOff {
+		memUsed = mem
+		if maxMem > 0 && memUsed > maxMem {
+			memUsed = maxMem
+		}
+		if stats, err := c.conn.DomainMemoryStats(raw, 12, 0); err == nil {
+			memUsed = extractUsedMemoryKiB(stats, mem, maxMem)
+		}
+	}
+
+	return DomainStats{
+		State:         mappedState,
+		VCPUs:         vcpus,
+		CPUTimeNs:     cpuTime,
+		MemoryUsedKiB: memUsed,
+		MemoryMaxKiB:  maxMem,
+	}, nil
+}
+
+// GetDomainIPs discovers active domain IP addresses from DHCP leases, guest agent, and ARP sources.
+func (c *RPCClient) GetDomainIPs(ctx context.Context, name string) ([]string, error) {
+	raw, err := c.lookupRawDomain(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+
+	active, err := c.conn.DomainIsActive(raw)
+	if err != nil {
+		return nil, fmt.Errorf("check active state for domain %q: %w", name, err)
+	}
+	if active != 1 {
+		return []string{}, nil
+	}
+
+	sources := []golibvirt.DomainInterfaceAddressesSource{
+		golibvirt.DomainInterfaceAddressesSrcLease,
+		golibvirt.DomainInterfaceAddressesSrcAgent,
+		golibvirt.DomainInterfaceAddressesSrcArp,
+	}
+
+	var allIfaces []golibvirt.DomainInterface
+	for _, src := range sources {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		ifaces, err := c.conn.DomainInterfaceAddresses(raw, uint32(src), 0)
+		if err != nil {
+			// Skip sources unsupported by the hypervisor/network or missing guest agent.
+			continue
+		}
+		allIfaces = append(allIfaces, ifaces...)
+	}
+
+	return filterAndSortIPs(allIfaces), nil
+}
+
+func extractUsedMemoryKiB(stats []golibvirt.DomainMemoryStat, fallbackMem, maxMem uint64) uint64 {
+	var (
+		hasAvail  bool
+		hasUnused bool
+		hasRSS    bool
+		avail     uint64
+		unused    uint64
+		rss       uint64
+	)
+
+	for _, st := range stats {
+		switch golibvirt.DomainMemoryStatTags(st.Tag) {
+		case golibvirt.DomainMemoryStatAvailable:
+			hasAvail = true
+			avail = st.Val
+		case golibvirt.DomainMemoryStatUnused:
+			hasUnused = true
+			unused = st.Val
+		case golibvirt.DomainMemoryStatRss:
+			hasRSS = true
+			rss = st.Val
+		}
+	}
+
+	var used uint64
+	switch {
+	case hasAvail && hasUnused && avail >= unused:
+		used = avail - unused
+	case hasRSS && rss > 0:
+		used = rss
+	default:
+		used = fallbackMem
+	}
+
+	if maxMem > 0 && used > maxMem {
+		used = maxMem
+	}
+	return used
+}
+
+func filterAndSortIPs(ifaces []golibvirt.DomainInterface) []string {
+	seen := make(map[netip.Addr]struct{})
+	addrs := make([]netip.Addr, 0)
+
+	for _, iface := range ifaces {
+		for _, a := range iface.Addrs {
+			ip, err := netip.ParseAddr(a.Addr)
+			if err != nil {
+				continue
+			}
+			ip = ip.Unmap()
+			if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+				continue
+			}
+			if _, ok := seen[ip]; ok {
+				continue
+			}
+			seen[ip] = struct{}{}
+			addrs = append(addrs, ip)
+		}
+	}
+
+	sort.Slice(addrs, func(i, j int) bool {
+		if addrs[i].Is4() != addrs[j].Is4() {
+			return addrs[i].Is4()
+		}
+		return addrs[i].String() < addrs[j].String()
+	})
+
+	out := make([]string, len(addrs))
+	for i, ip := range addrs {
+		out[i] = ip.String()
+	}
+	return out
 }
 
 func (c *RPCClient) lookupRawDomain(ctx context.Context, name string) (golibvirt.Domain, error) {

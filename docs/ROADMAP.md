@@ -8,5 +8,5 @@
 ## Phase 2: Core CLI
 - [x] Libvirt domain metadata grouping (`group add`, `group rm`, `ls`)
 - [x] Group lifecycle operations (`start`, `stop`, `restart`, `status`)
-- [ ] Parallel resource metrics and connectivity checks (`top` / `metrics`)
+- [x] Parallel resource metrics and connectivity checks (`top` / `metrics`)
 - [ ] Direct SSH convenience command (`vmlab ssh <vm>`)

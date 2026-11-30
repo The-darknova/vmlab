@@ -51,6 +51,10 @@ make lint     # Run gofmt check and go vet
 ./bin/vmlab restart ncortex
 ./bin/vmlab stop ncortex --wait --timeout 90s
 
+# Monitor CPU, memory, IPs, and TCP reachability in parallel
+./bin/vmlab top
+./bin/vmlab top ncortex --port 22
+
 # Output structured JSON
 ./bin/vmlab ls --json
 

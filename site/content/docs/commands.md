@@ -328,6 +328,74 @@ vmlab status lab --json
 
 ---
 
+## `vmlab top [group]`
+
+Alias: `vmlab metrics`
+
+Collect live CPU utilization, memory allocation/usage, libvirt-discovered IP addresses, and TCP reachability across all VMs or a specific `vmlab` group in parallel.
+
+- CPU% is measured by sampling cumulative libvirt CPU time before and after `--interval` across all running domains concurrently. Pass `--interval 0` for an immediate snapshot (`cpu_percent: null` / `-`).
+- Memory usage reads libvirt `DomainMemoryStats` (`available - unused`, falling back to `rss` or domain allocation) clamped to maximum memory.
+- IP addresses are queried across DHCP leases (`lease`), QEMU guest agent (`agent`), and host ARP entries (`arp`), filtered to skip loopback and link-local addresses and sorted with IPv4 first.
+- TCP reachability dials `<primary-ip>:<port>` concurrently unless `--no-probe` is passed.
+
+```bash
+vmlab top [group] [flags]
+```
+
+### Flags
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `-g`, `--group <name>` | - | Filter VMs by group name (mutually exclusive with positional `[group]`) |
+| `--running` | `false` | Only display currently running VMs |
+| `--interval <duration>` | `500ms` | CPU sampling window (`0` skips the second sample) |
+| `--port <int>` | `22` | TCP port used for connectivity probes (`1..65535`) |
+| `--probe-timeout <duration>` | `2s` | Maximum timeout per TCP connectivity probe (must be `> 0`) |
+| `--no-probe` | `false` | Skip TCP connectivity checks |
+
+### Examples
+
+```bash
+# Inspect all VMs with 500ms CPU sampling and SSH port 22 probe
+vmlab top
+
+# Filter to group lab using the metrics alias
+vmlab metrics lab
+
+# Only running VMs, checking HTTP port 80
+vmlab top --running --port 80
+
+# Instant memory and IP snapshot without CPU delta or TCP probe
+vmlab top --interval 0 --no-probe
+
+# Emit structured JSON metrics
+vmlab top lab --json
+```
+
+```json
+[
+  {
+    "name": "ncortex-kali",
+    "state": "running",
+    "groups": ["lab", "pentest"],
+    "vcpus": 4,
+    "cpu_percent": 12.4,
+    "memory_used_kib": 2097152,
+    "memory_max_kib": 8388608,
+    "memory_percent": 25,
+    "ips": ["192.168.122.42"],
+    "probe": {
+      "port": 22,
+      "status": "up",
+      "latency_ms": 1.4
+    }
+  }
+]
+```
+
+---
+
 ## `vmlab version`
 
 Print the `vmlab` build version in plain text or as a JSON object (`--json`).
@@ -349,9 +417,9 @@ vmlab version --json
 
 | Check | Behavior |
 | :--- | :--- |
-| Mutual exclusion (`vmlab ls`) | Passing both `--group` and `--ungrouped` fails immediately before opening a libvirt connection |
-| Group name syntax (`group add`/`rm`, lifecycle) | Enforces `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$` before any domain lookup |
-| Positive timeout (`vmlab stop --timeout`) | Rejects `--timeout <= 0` immediately before dialing libvirt |
-| Empty or unknown group (`start`/`stop`/`restart`/`status`) | Returns `group not found` when zero domains belong to `<group>` |
+| Mutual exclusion (`vmlab ls`, `vmlab top`) | Rejects `--group` + `--ungrouped` (`ls`) or positional `[group]` + `--group` (`top`) before opening a libvirt connection |
+| Group name syntax (`group add`/`rm`, lifecycle, `top`) | Enforces `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$` before any domain lookup |
+| Telemetry & timeout bounds (`stop`, `top`) | Rejects `--timeout <= 0`, `--interval < 0`, `--port` outside `1..65535`, and `--probe-timeout <= 0` up front |
+| Empty or unknown group (`start`/`stop`/`restart`/`status`, `top <group>`) | Returns `group not found` when zero domains belong to `<group>` |
 | Partial lifecycle failure | Completes all sibling VM actions, prints full table or JSON report, and exits non-zero summarizing failure count |
 | Pre-flight VM existence (`group add`/`rm`) | Verifies every `<vm>` argument via `GetDomain` prior to writing metadata so partial unknown-VM batches abort cleanly |
