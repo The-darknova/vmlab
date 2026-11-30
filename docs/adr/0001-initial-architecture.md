@@ -11,9 +11,9 @@ Lab workflows often require provisioning and configuring multiple dedicated KVM/
 - **Libvirt RPC Client**: Use `github.com/digitalocean/go-libvirt` as a pure-Go libvirt RPC client (no CGO or `libvirt-devel` C header dependency, and no shelling out to `virsh` for core inventory/lifecycle calls). Default to `qemu:///system` (matching `virt-manager`), with URI resolution precedence `--uri` > `VMLAB_URI` > `LIBVIRT_DEFAULT_URI` > `qemu:///system`.
 - **Modular Daemon Socket Discovery & Auth**: Support both modular (`virtqemud-sock`) and monolithic (`libvirt-sock`) UNIX domain sockets under `/run/libvirt` and `/var/run/libvirt` (or `$XDG_RUNTIME_DIR/libvirt` for `qemu:///session`, plus explicit `?socket=` overrides). Perform the libvirt `AuthList` / `AuthPolkit` handshake on connection via `ConnectToURI`.
 - **CLI Framework**: Use `github.com/spf13/cobra` under `internal/cli` with dependency-injected `ClientFactory` and output writers so all commands support clean unit testing and `--json` / table output modes.
-- **Group Membership Storage**: Store VM group assignments in native libvirt domain `<metadata>` XML under namespace `https://vmlab.dev/xmlns/v1` (prefix `vmlab`) supporting multiple `<group>` entries per domain:
+- **Group Membership Storage**: Store VM group assignments in native libvirt domain `<metadata>` XML under namespace `https://the-darknova.github.io/vmlab/xmlns/v1` (prefix `vmlab`) supporting multiple `<group>` entries per domain:
   ```xml
-  <meta xmlns="https://vmlab.dev/xmlns/v1">
+  <meta xmlns="https://the-darknova.github.io/vmlab/xmlns/v1">
     <groups>
       <group>ncortex</group>
     </groups>

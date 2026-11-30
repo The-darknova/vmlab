@@ -1,17 +1,29 @@
 # vmlab
 
-A Go CLI utility for grouping and managing KVM/QEMU libvirt virtual machines created and configured in `virt-manager`.
+A single-binary Go CLI utility for grouping and managing KVM/QEMU libvirt virtual machines created and configured in `virt-manager`.
+
+- **Documentation Site**: [https://the-darknova.github.io/vmlab/](https://the-darknova.github.io/vmlab/)
+- **CLI Reference**: [https://the-darknova.github.io/vmlab/docs/commands/](https://the-darknova.github.io/vmlab/docs/commands/)
+
+## Highlights
+
+- **Pure-Go Libvirt RPC**: Built on `github.com/digitalocean/go-libvirt` with zero CGO dependencies and no `virsh` output scraping.
+- **Native Domain XML Metadata**: Stores group memberships directly inside each VM's `<metadata>` block under `https://the-darknova.github.io/vmlab/xmlns/v1`, staying in sync across renames and edits in `virt-manager`.
+- **Modular & Monolithic Socket Discovery**: Automatically resolves both `virtqemud-sock` and `libvirt-sock` endpoints with Polkit authentication.
+- **Machine-Readable JSON**: Pass `--json` on any command for clean scripting alongside aligned table output.
 
 ## Prerequisites
 
-- Go 1.24+
-- `libvirt` (`virtqemud` or `libvirtd`) running locally with permissions for your user (for example, membership in the `libvirt` group)
+- Go 1.24+ (for building from source)
+- `libvirt` (`virtqemud` or `libvirtd`) running locally with permissions for your user (for example, membership in the `libvirt` group, or `qemu:///session`)
 
 ## Quick Start
 
 ```bash
 make build    # Build bin/vmlab
-make check    # Run formatting, go vet, and tests
+make check    # Run formatting, go vet, and tests with -race
+make test     # Run go test -race ./...
+make lint     # Run gofmt check and go vet
 ```
 
 ## Usage
@@ -47,6 +59,7 @@ URI resolution follows `--uri` > `VMLAB_URI` > `LIBVIRT_DEFAULT_URI` > `qemu:///
 
 ## Documentation
 
+- [Online Documentation (GitHub Pages)](https://the-darknova.github.io/vmlab/)
 - [Architecture](./docs/ARCHITECTURE.md)
 - [Roadmap](./docs/ROADMAP.md)
 - [ADR 0001: Initial Architecture](./docs/adr/0001-initial-architecture.md)

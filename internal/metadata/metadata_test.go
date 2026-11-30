@@ -54,7 +54,7 @@ func TestParseAndMarshal(t *testing.T) {
 
 	t.Run("parse trims, deduplicates, and sorts groups", func(t *testing.T) {
 		t.Parallel()
-		raw := `<meta xmlns="https://vmlab.dev/xmlns/v1"><groups><group> zebra </group><group>alpha</group><group>zebra</group><group></group></groups></meta>`
+		raw := `<meta xmlns="https://the-darknova.github.io/vmlab/xmlns/v1"><groups><group> zebra </group><group>alpha</group><group>zebra</group><group></group></groups></meta>`
 		m, err := Parse(raw)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -67,7 +67,7 @@ func TestParseAndMarshal(t *testing.T) {
 
 	t.Run("parse accepts libvirt prefixed namespace form", func(t *testing.T) {
 		t.Parallel()
-		raw := `<meta xmlns:vmlab="https://vmlab.dev/xmlns/v1"><groups><group>vmlab-e2e-test</group></groups></meta>`
+		raw := `<meta xmlns:vmlab="https://the-darknova.github.io/vmlab/xmlns/v1"><groups><group>vmlab-e2e-test</group></groups></meta>`
 		m, err := Parse(raw)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)

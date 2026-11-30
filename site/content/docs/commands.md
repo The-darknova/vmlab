@@ -51,11 +51,27 @@ vmlab ls --json
 vmlab --uri qemu:///session ls
 ```
 
+### JSON Output Schema (`vmlab ls --json`)
+
+```json
+[
+  {
+    "name": "ncortex-kali",
+    "uuid": "22222222-2222-2222-2222-222222222222",
+    "state": "running",
+    "groups": ["ncortex", "pentest"],
+    "vcpus": 4,
+    "memory_kib": 8388608,
+    "max_memory_kib": 8388608
+  }
+]
+```
+
 ---
 
 ## `vmlab group`
 
-Manage `vmlab` group memberships stored in libvirt domain XML metadata under namespace `https://vmlab.dev/xmlns/v1`.
+Manage `vmlab` group memberships stored in libvirt domain XML metadata under namespace `https://the-darknova.github.io/vmlab/xmlns/v1`.
 
 - VMs can belong to multiple groups at once.
 - Groups exist implicitly while at least one VM belongs to them.
@@ -66,6 +82,7 @@ Manage `vmlab` group memberships stored in libvirt domain XML metadata under nam
 Assign one or more libvirt VMs to a group.
 
 - All specified VM names are validated against libvirt before any metadata is written.
+- Duplicate VM arguments on the command line are deduplicated in order.
 - VMs already in the group are left unchanged (idempotent).
 - Works for both running (`DomainAffectConfig | DomainAffectLive`) and shut-off (`DomainAffectConfig`) VMs.
 
@@ -78,6 +95,14 @@ vmlab group add pentest kali metasploitable3
 
 # Machine-readable JSON output
 vmlab group add lab debian13 --json
+```
+
+```json
+{
+  "group": "lab",
+  "added": ["debian13"],
+  "unchanged": []
+}
 ```
 
 ### `vmlab group rm <group> <vm>...`
@@ -94,6 +119,17 @@ vmlab group rm lab debian13
 
 # Remove multiple VMs
 vmlab group rm pentest kali metasploitable3
+
+# Machine-readable JSON output
+vmlab group rm lab debian13 --json
+```
+
+```json
+{
+  "group": "lab",
+  "removed": ["debian13"],
+  "unchanged": []
+}
 ```
 
 ### `vmlab group ls`
@@ -103,6 +139,17 @@ Aggregate all `vmlab` groups across libvirt domains and display total VM count, 
 ```bash
 vmlab group ls
 vmlab group ls --json
+```
+
+```json
+[
+  {
+    "name": "ncortex",
+    "count": 2,
+    "running": 1,
+    "members": ["debian13", "ncortex-kali"]
+  }
+]
 ```
 
 ---
@@ -115,3 +162,19 @@ Print the `vmlab` build version in plain text or as a JSON object (`--json`).
 vmlab version
 vmlab version --json
 ```
+
+```json
+{
+  "version": "dev"
+}
+```
+
+---
+
+## Validation & Error Handling
+
+| Check | Behavior |
+| :--- | :--- |
+| Mutual exclusion (`vmlab ls`) | Passing both `--group` and `--ungrouped` fails immediately before opening a libvirt connection |
+| Group name syntax (`group add`/`rm`) | Enforces `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$` before any domain lookup |
+| Pre-flight VM existence (`group add`/`rm`) | Verifies every `<vm>` argument via `GetDomain` prior to writing metadata so partial unknown-VM batches abort cleanly |

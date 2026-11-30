@@ -52,7 +52,7 @@ func NewRootCmd(opts Options) *cobra.Command {
 		Long: `vmlab groups and manages KVM/QEMU libvirt virtual machines configured in virt-manager without altering VM hardware configuration.
 
 Group memberships are stored in libvirt domain XML metadata under namespace
-https://vmlab.dev/xmlns/v1, keeping full compatibility with virt-manager and virsh.`,
+https://the-darknova.github.io/vmlab/xmlns/v1, keeping full compatibility with virt-manager and virsh.`,
 		Example: `  # List all VMs and their groups
   vmlab ls
 

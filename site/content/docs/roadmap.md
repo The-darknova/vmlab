@@ -5,15 +5,19 @@ weight: 4
 
 Development of `vmlab` is organized into focused phases, verified with unit tests (`-race`) and live `qemu:///system` integration checks.
 
-## Phase 1: Foundation (Completed)
+## Phase 1: Foundation
 
-- Initialize repository structure, agent instructions, and quality gate
-- Finalize core architecture and ADR 0001
-- Implement initial vertical slice (`vmlab ls`, `vmlab version`, socket discovery, XML metadata parser) and tests
+| Milestone | Status | Scope |
+| :--- | :--- | :--- |
+| Repository structure & quality gate | Completed | `Makefile`, `AGENTS.md`, `go vet`, `gofmt`, `go test -race ./...` |
+| Core architecture & ADR 0001 | Completed | Package boundaries, XML metadata spec, modular socket discovery |
+| Initial CLI vertical slice | Completed | `vmlab ls`, `vmlab version`, `--uri`, `--json`, unit tests |
 
 ## Phase 2: Core CLI
 
-- **Completed**: Libvirt domain metadata grouping (`vmlab group add`, `vmlab group rm`, `vmlab group ls`, `vmlab ls --ungrouped`)
-- **Planned**: Group lifecycle operations (`start`, `stop`, `restart`, `status`)
-- **Planned**: Parallel resource metrics and connectivity checks (`top` / `metrics`)
-- **Planned**: Direct SSH convenience command (`vmlab ssh <vm>`)
+| Milestone | Status | Commands & Capabilities |
+| :--- | :--- | :--- |
+| Libvirt domain metadata grouping | Completed | `vmlab group add`, `vmlab group rm`, `vmlab group ls`, `vmlab ls --ungrouped` |
+| Group lifecycle operations | Planned | `vmlab start`, `vmlab stop`, `vmlab restart`, `vmlab status` across a group |
+| Parallel resource & connectivity probes | Planned | Concurrent vCPU, memory, IP discovery (`domifaddr` / ARP), and reachability checks (`top` / `metrics`) |
+| Direct SSH convenience command | Planned | `vmlab ssh <vm>` using discovered domain addresses |

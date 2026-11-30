@@ -13,7 +13,14 @@ weight: 3
 | `internal/cli` | Cobra root command and subcommands (`ls`, `group add`/`rm`/`ls`, `version`), `--uri` / `--json` flags, table and JSON rendering. |
 | `internal/config` | Libvirt URI precedence resolution (`--uri` > `VMLAB_URI` > `LIBVIRT_DEFAULT_URI` > `qemu:///system`) and local UNIX socket discovery. |
 | `internal/libvirt` | Domain types (`Domain`, `State`), `Client` interface, and `RPCClient` powered by `github.com/digitalocean/go-libvirt`. |
-| `internal/metadata` | XML schema (`https://vmlab.dev/xmlns/v1`), group name validation, normalization, parsing, and marshaling. |
+| `internal/metadata` | XML schema (`https://the-darknova.github.io/vmlab/xmlns/v1`), group name validation, normalization, parsing, and marshaling. |
+
+## Request & Data Flow
+
+1. `cmd/vmlab/main.go` creates the root Cobra command and injects a `ClientFactory` calling `libvirt.Connect`.
+2. Subcommands in `internal/cli` validate flags and group names up front before dialing libvirt.
+3. Mutating commands (`group add`, `group rm`) inspect every target domain via `GetDomain` prior to calling `SetDomainGroups`, skipping untouched domains.
+4. Outputs render as aligned tables via `text/tabwriter` or indented JSON when `--json` is passed.
 
 ## Connection, Socket Discovery, and Authentication
 
@@ -25,10 +32,10 @@ weight: 3
 
 ## Domain Group Metadata Format
 
-Group membership is stored inside each libvirt domain's native `<metadata>` block under namespace `https://vmlab.dev/xmlns/v1`:
+Group membership is stored inside each libvirt domain's native `<metadata>` block under namespace `https://the-darknova.github.io/vmlab/xmlns/v1`:
 
 ```xml
-<meta xmlns="https://vmlab.dev/xmlns/v1">
+<meta xmlns="https://the-darknova.github.io/vmlab/xmlns/v1">
   <groups>
     <group>alpha</group>
     <group>beta</group>
@@ -40,6 +47,11 @@ Group membership is stored inside each libvirt domain's native `<metadata>` bloc
 - Groups are trimmed, deduplicated, and sorted lexicographically on parse and marshal.
 - When a domain has no `vmlab` metadata yet, libvirt returns `VIR_ERR_NO_DOMAIN_METADATA` (code 80), which `RPCClient` maps to an empty slice (`[]string{}`).
 - `SetDomainGroups` checks `DomainIsActive` to choose `DomainAffectConfig` for shut-off domains or `DomainAffectConfig | DomainAffectLive` for active domains (falling back to `DomainAffectLive` for transient domains). When no groups remain on a domain, `SetDomainGroups` removes the `vmlab` metadata element via `DomainSetMetadata`.
+
+## Testing Strategy
+
+- **Unit tests**: `internal/config`, `internal/metadata`, `internal/libvirt`, and `internal/cli` use pure functions, injected `stat`/`getenv` hooks, and a fake `libvirt.Client` so `make check` runs quickly without mutating host VMs.
+- **End-to-end verification**: Run `./bin/vmlab ls` and `./bin/vmlab ls --json` against a local `qemu:///system` daemon in read-only mode, plus full round-trip metadata checks on a dedicated test domain.
 
 ## ADR 0001 Summary
 

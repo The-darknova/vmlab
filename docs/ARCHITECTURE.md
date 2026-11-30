@@ -2,6 +2,8 @@
 
 `vmlab` is a single-binary Go CLI for grouping and managing KVM/QEMU libvirt virtual machines created and configured in `virt-manager`.
 
+Online docs are published from [`site/`](../site/) via [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) to [https://the-darknova.github.io/vmlab/](https://the-darknova.github.io/vmlab/).
+
 ## Package Layout
 
 | Package | Responsibility |
@@ -10,7 +12,14 @@
 | `internal/cli` | Cobra root command and subcommands (`ls`, `group add`/`rm`/`ls`, `version`), `--uri` / `--json` flags, table and JSON rendering. |
 | `internal/config` | Libvirt URI precedence resolution (`--uri` > `VMLAB_URI` > `LIBVIRT_DEFAULT_URI` > `qemu:///system`) and local UNIX socket discovery. |
 | `internal/libvirt` | Domain types (`Domain`, `State`), `Client` interface, and `RPCClient` powered by `github.com/digitalocean/go-libvirt`. |
-| `internal/metadata` | XML schema (`https://vmlab.dev/xmlns/v1`), group name validation, normalization, parsing, and marshaling. |
+| `internal/metadata` | XML schema (`https://the-darknova.github.io/vmlab/xmlns/v1`), group name validation, normalization, parsing, and marshaling. |
+
+## Request & Data Flow
+
+1. `cmd/vmlab/main.go` constructs the Cobra root command with a `ClientFactory` wired to `libvirt.Connect`.
+2. Subcommands in `internal/cli` validate flags and arguments up front (for example, rejecting `--group` + `--ungrouped` together or invalid group names via `metadata.ValidateGroupName`).
+3. Mutating commands (`group add`, `group rm`) pre-validate every target domain via `client.GetDomain` before writing any metadata changes, leaving unchanged domains untouched.
+4. `internal/cli` renders aligned tabwriter output by default or indented JSON when `--json` is passed.
 
 ## Connection, Socket Discovery, and Authentication
 
@@ -22,10 +31,10 @@
 
 ## Domain Group Metadata Format
 
-Group membership is stored inside each libvirt domain's native `<metadata>` block under namespace `https://vmlab.dev/xmlns/v1`:
+Group membership is stored inside each libvirt domain's native `<metadata>` block under namespace `https://the-darknova.github.io/vmlab/xmlns/v1`:
 
 ```xml
-<meta xmlns="https://vmlab.dev/xmlns/v1">
+<meta xmlns="https://the-darknova.github.io/vmlab/xmlns/v1">
   <groups>
     <group>alpha</group>
     <group>beta</group>

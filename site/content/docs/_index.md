@@ -17,9 +17,10 @@ weight: 1
 git clone https://github.com/The-darknova/vmlab.git
 cd vmlab
 make build
+./bin/vmlab version
 ```
 
-This produces `./bin/vmlab`. To run formatting, `go vet`, and unit tests with the race detector:
+This produces `./bin/vmlab`. To run formatting (`gofmt`), `go vet`, and unit tests with the race detector (`-race`):
 
 ```bash
 make check
@@ -52,3 +53,25 @@ make check
 4. `qemu:///system` (default)
 
 Both modular sockets (`virtqemud-sock`) and monolithic sockets (`libvirt-sock`) are discovered automatically across `/run/libvirt`, `/var/run/libvirt`, and `$XDG_RUNTIME_DIR/libvirt` (for `qemu:///session`), along with explicit `?socket=` URI overrides.
+
+## Troubleshooting Socket Permissions
+
+If connecting to `qemu:///system` fails with a permission error on `/run/libvirt/virtqemud-sock`:
+
+- Add your user to the `libvirt` group (and start a new login session):
+
+  ```bash
+  sudo usermod -aG libvirt "$USER"
+  ```
+
+- Or target your unprivileged user session daemon directly:
+
+  ```bash
+  vmlab ls --uri qemu:///session
+  ```
+
+## Next Steps
+
+- [CLI Reference](./commands/): Subcommands, flags, validation rules, and JSON schemas
+- [Architecture](./architecture/): Package boundaries, RPC connection flow, and XML metadata schema
+- [Roadmap](./roadmap/): Completed milestones and upcoming Phase 2 capabilities

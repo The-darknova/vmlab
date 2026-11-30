@@ -132,7 +132,8 @@ mdfk-zeus    shut off  -       4     8192 MiB</code></pre>
     <span class="vmlab-key">"state"</span>: <span class="vmlab-str">"running"</span>,
     <span class="vmlab-key">"groups"</span>: [<span class="vmlab-str">"ncortex"</span>, <span class="vmlab-str">"pentest"</span>],
     <span class="vmlab-key">"vcpus"</span>: <span class="vmlab-ok">4</span>,
-    <span class="vmlab-key">"memory_kib"</span>: <span class="vmlab-ok">8388608</span>
+    <span class="vmlab-key">"memory_kib"</span>: <span class="vmlab-ok">8388608</span>,
+    <span class="vmlab-key">"max_memory_kib"</span>: <span class="vmlab-ok">8388608</span>
   }
 ]</code></pre>
             </div>
@@ -229,7 +230,7 @@ mdfk-zeus    shut off  -       4     8192 MiB</code></pre>
             <span class="vmlab-eyebrow">Zero-Drift Design</span>
             <h2>No sidecar database. Libvirt is the source of truth.</h2>
             <p>
-              Instead of maintaining a separate SQLite or YAML inventory that drifts out of sync when you edit VMs in <code>virt-manager</code>, <code>vmlab</code> stores group metadata directly inside libvirt under <code>https://vmlab.dev/xmlns/v1</code>.
+              Instead of maintaining a separate SQLite or YAML inventory that drifts out of sync when you edit VMs in <code>virt-manager</code>, <code>vmlab</code> stores group metadata directly inside libvirt under <code>https://the-darknova.github.io/vmlab/xmlns/v1</code>.
             </p>
             <ul class="vmlab-checklist">
               <li>
@@ -263,7 +264,7 @@ mdfk-zeus    shut off  -       4     8192 MiB</code></pre>
               <pre><code>&lt;domain type='kvm'&gt;
   &lt;name&gt;debian13&lt;/name&gt;
   &lt;metadata&gt;
-    <span class="vmlab-prompt">&lt;vmlab:meta xmlns:vmlab="https://vmlab.dev/xmlns/v1"&gt;</span>
+    <span class="vmlab-prompt">&lt;vmlab:meta xmlns:vmlab="https://the-darknova.github.io/vmlab/xmlns/v1"&gt;</span>
       &lt;vmlab:groups&gt;
         &lt;vmlab:group&gt;lab&lt;/vmlab:group&gt;
         &lt;vmlab:group&gt;ncortex&lt;/vmlab:group&gt;

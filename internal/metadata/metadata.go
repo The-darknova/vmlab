@@ -11,7 +11,7 @@ import (
 
 const (
 	// NamespaceURI is the XML namespace URI for vmlab domain metadata.
-	NamespaceURI = "https://vmlab.dev/xmlns/v1"
+	NamespaceURI = "https://the-darknova.github.io/vmlab/xmlns/v1"
 	// Prefix is the XML namespace prefix used when registering vmlab metadata in libvirt.
 	Prefix = "vmlab"
 )
@@ -52,7 +52,7 @@ func Parse(raw string) (Metadata, error) {
 // Marshal serializes Metadata into indented XML with deduplicated, sorted groups.
 func (m Metadata) Marshal() (string, error) {
 	normalized := struct {
-		XMLName xml.Name `xml:"https://vmlab.dev/xmlns/v1 meta"`
+		XMLName xml.Name `xml:"https://the-darknova.github.io/vmlab/xmlns/v1 meta"`
 		Groups  []string `xml:"groups>group"`
 	}{
 		Groups: normalizeGroups(m.Groups),

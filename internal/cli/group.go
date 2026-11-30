@@ -29,7 +29,7 @@ func newGroupCmd(state *rootState) *cobra.Command {
 		Use:     "group",
 		GroupID: "core",
 		Short:   "Manage VM group memberships",
-		Long: `Manage vmlab group memberships stored in libvirt domain XML metadata (https://vmlab.dev/xmlns/v1).
+		Long: `Manage vmlab group memberships stored in libvirt domain XML metadata (https://the-darknova.github.io/vmlab/xmlns/v1).
 
 VMs can belong to multiple groups at once, and groups exist implicitly while at
 least one VM is assigned to them. Group names must be 1-64 characters starting
