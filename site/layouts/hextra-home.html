@@ -142,7 +142,7 @@ mdfk-zeus    shut off  -       4     8192 MiB</code></pre>
       </section>
 
       <!-- Asymmetric Bento Feature Grid -->
-      <section class="vmlab-section">
+      <section class="vmlab-section" data-reveal>
         <div class="vmlab-section-head">
           <span class="vmlab-eyebrow">Built for KVM Engineers</span>
           <h2>Fast, predictable lab workflows without extra daemons</h2>
@@ -223,7 +223,7 @@ mdfk-zeus    shut off  -       4     8192 MiB</code></pre>
       </section>
 
       <!-- Architecture Split Card -->
-      <section class="vmlab-section">
+      <section class="vmlab-section" data-reveal>
         <div class="vmlab-split">
           <div class="vmlab-split-copy">
             <span class="vmlab-eyebrow">Zero-Drift Design</span>
@@ -277,7 +277,7 @@ mdfk-zeus    shut off  -       4     8192 MiB</code></pre>
       </section>
 
       <!-- CLI Quick-Glance Grid -->
-      <section class="vmlab-section">
+      <section class="vmlab-section" data-reveal>
         <div class="vmlab-section-head">
           <span class="vmlab-eyebrow">Command Surface</span>
           <h2>Simple, predictable Cobra subcommands</h2>
@@ -313,7 +313,7 @@ mdfk-zeus    shut off  -       4     8192 MiB</code></pre>
       </section>
 
       <!-- Roadmap Strip -->
-      <section class="vmlab-section">
+      <section class="vmlab-section" data-reveal>
         <div class="vmlab-section-head">
           <span class="vmlab-eyebrow">Roadmap</span>
           <h2>Focused phases, real hypervisor verification</h2>
@@ -345,64 +345,102 @@ mdfk-zeus    shut off  -       4     8192 MiB</code></pre>
 <script>
 (() => {
   const root = document.querySelector("[data-vmlab-terminal]");
-  if (!root) return;
+  if (root) {
+    const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
+    const panels = Array.from(root.querySelectorAll('[role="tabpanel"]'));
+    const copyBtn = root.querySelector("[data-copy-btn]");
+    const copyLabel = root.querySelector("[data-copy-label]");
+    const copyLive = root.querySelector("[data-copy-live]");
 
-  const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
-  const panels = Array.from(root.querySelectorAll('[role="tabpanel"]'));
-  const copyBtn = root.querySelector("[data-copy-btn]");
-  const copyLabel = root.querySelector("[data-copy-label]");
-  const copyLive = root.querySelector("[data-copy-live]");
+    let activeCopy = tabs[0]?.dataset.copy || "";
+    let resetTimer;
 
-  let activeCopy = tabs[0]?.dataset.copy || "";
-  let resetTimer;
+    function activateTab(tab, focus) {
+      const targetId = tab.dataset.tabTarget;
+      tabs.forEach((item) => {
+        const selected = item === tab;
+        item.setAttribute("aria-selected", selected ? "true" : "false");
+        item.setAttribute("tabindex", selected ? "0" : "-1");
+      });
+      panels.forEach((panel) => {
+        panel.hidden = panel.id !== targetId;
+      });
+      activeCopy = tab.dataset.copy || "";
+      if (focus) tab.focus();
+    }
 
-  function activateTab(tab, focus) {
-    const targetId = tab.dataset.tabTarget;
-    tabs.forEach((item) => {
-      const selected = item === tab;
-      item.setAttribute("aria-selected", selected ? "true" : "false");
-      item.setAttribute("tabindex", selected ? "0" : "-1");
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => activateTab(tab, false));
+      tab.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowRight") {
+          event.preventDefault();
+          activateTab(tabs[(index + 1) % tabs.length], true);
+        } else if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          activateTab(tabs[(index - 1 + tabs.length) % tabs.length], true);
+        } else if (event.key === "Home") {
+          event.preventDefault();
+          activateTab(tabs[0], true);
+        } else if (event.key === "End") {
+          event.preventDefault();
+          activateTab(tabs[tabs.length - 1], true);
+        }
+      });
     });
-    panels.forEach((panel) => {
-      panel.hidden = panel.id !== targetId;
-    });
-    activeCopy = tab.dataset.copy || "";
-    if (focus) tab.focus();
+
+    if (copyBtn && navigator.clipboard) {
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(activeCopy);
+          copyLabel.textContent = "Copied";
+          copyLive.textContent = "Copied command to clipboard";
+          clearTimeout(resetTimer);
+          resetTimer = setTimeout(() => {
+            copyLabel.textContent = "Copy";
+            copyLive.textContent = "";
+          }, 1800);
+        } catch (_) {
+          copyLabel.textContent = "Copy";
+        }
+      });
+    }
   }
 
-  tabs.forEach((tab, index) => {
-    tab.addEventListener("click", () => activateTab(tab, false));
-    tab.addEventListener("keydown", (event) => {
-      if (event.key === "ArrowRight") {
-        event.preventDefault();
-        activateTab(tabs[(index + 1) % tabs.length], true);
-      } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        activateTab(tabs[(index - 1 + tabs.length) % tabs.length], true);
-      } else if (event.key === "Home") {
-        event.preventDefault();
-        activateTab(tabs[0], true);
-      } else if (event.key === "End") {
-        event.preventDefault();
-        activateTab(tabs[tabs.length - 1], true);
-      }
-    });
-  });
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const page = document.querySelector(".vmlab-page");
 
-  if (copyBtn && navigator.clipboard) {
-    copyBtn.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(activeCopy);
-        copyLabel.textContent = "Copied";
-        copyLive.textContent = "Copied command to clipboard";
-        clearTimeout(resetTimer);
-        resetTimer = setTimeout(() => {
-          copyLabel.textContent = "Copy";
-          copyLive.textContent = "";
-        }, 1800);
-      } catch (_) {
-        copyLabel.textContent = "Copy";
-      }
+  if (!reducedMotion && page && "IntersectionObserver" in window) {
+    const reveals = Array.from(page.querySelectorAll("[data-reveal]"));
+    if (reveals.length > 0) {
+      page.classList.add("vmlab-reveal-ready");
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      const io = new IntersectionObserver((entries, observer) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08, rootMargin: "0px 0px -32px 0px" });
+
+      reveals.forEach((el) => {
+        if (el.getBoundingClientRect().top < vh * 0.95) {
+          el.classList.add("is-visible");
+        } else {
+          io.observe(el);
+        }
+      });
+    }
+  }
+
+  if (!reducedMotion && window.matchMedia("(pointer: fine)").matches) {
+    const spotlightTargets = document.querySelectorAll(".vmlab-card, .vmlab-cmd-item");
+    spotlightTargets.forEach((el) => {
+      el.addEventListener("pointermove", (event) => {
+        const rect = el.getBoundingClientRect();
+        el.style.setProperty("--mx", `${event.clientX - rect.left}px`);
+        el.style.setProperty("--my", `${event.clientY - rect.top}px`);
+      }, { passive: true });
     });
   }
 })();

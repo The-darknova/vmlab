@@ -1,13 +1,16 @@
-/* vmlab landing and documentation theme overrides */
+/* vmlab design system, unified page geometry, motion, and documentation polish */
 
 :root {
   color-scheme: light dark;
 
-  /* Widen Hextra page and documentation content containers */
-  --hextra-max-page-width: 96rem;
-  --hextra-max-navbar-width: 96rem;
-  --hextra-max-footer-width: 96rem;
-  --hextra-max-content-width: 82rem;
+  /* Unified width across Home, Docs, Navbar, and Footer */
+  --vmlab-site-width: 88rem;
+  --hextra-max-page-width: var(--vmlab-site-width);
+  --hextra-max-navbar-width: var(--vmlab-site-width);
+  --hextra-max-footer-width: var(--vmlab-site-width);
+  --hextra-max-content-width: 78rem;
+
+  --vmlab-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   --vmlab-bg-light: #f8fafc;
   --vmlab-bg-dark: #090d16;
@@ -83,12 +86,69 @@
   }
 }
 
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 html.light {
   color-scheme: light;
 }
 
 html.dark {
   color-scheme: dark;
+}
+
+/* Cross-document transitions for multi-page navigation */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root) {
+    animation: vmlab-vt-out 180ms var(--vmlab-ease-out) both;
+  }
+
+  ::view-transition-new(root) {
+    animation: vmlab-vt-in 220ms var(--vmlab-ease-out) both;
+  }
+}
+
+@keyframes vmlab-vt-out {
+  to { opacity: 0; }
+}
+
+@keyframes vmlab-vt-in {
+  from { opacity: 0; }
+}
+
+/* Pure CSS top scroll progress indicator */
+.vmlab-scroll-progress {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .vmlab-scroll-progress {
+      display: block;
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline: 0;
+      height: 2px;
+      z-index: 60;
+      pointer-events: none;
+      background: linear-gradient(90deg, var(--vmlab-accent) 0%, var(--vmlab-indigo) 100%);
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      animation: vmlab-scroll-scale linear both;
+      animation-timeline: scroll();
+    }
+  }
+}
+
+@keyframes vmlab-scroll-scale {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
 .vmlab-sr-only {
@@ -110,7 +170,8 @@ html.dark {
 }
 
 .vmlab-section {
-  max-width: 72rem;
+  width: 100%;
+  max-width: 100%;
   margin-inline: auto;
 }
 
@@ -118,7 +179,7 @@ html.dark {
   margin-top: 4.5rem;
 }
 
-/* Open-Canvas Hero */
+/* Hero */
 .vmlab-hero-wrap {
   position: relative;
   padding-top: 2rem;
@@ -126,23 +187,23 @@ html.dark {
 
 .vmlab-hero-backdrop {
   position: absolute;
-  inset: -1.5rem -1rem 3rem;
+  inset: -1.5rem 0 2.5rem;
   z-index: 0;
   pointer-events: none;
   border-radius: 2rem;
   background-image:
-    radial-gradient(55% 65% at 50% 0%, color-mix(in oklab, var(--vmlab-accent) 18%, transparent), transparent 70%),
-    radial-gradient(45% 55% at 85% 20%, color-mix(in oklab, var(--vmlab-indigo) 16%, transparent), transparent 72%),
-    radial-gradient(color-mix(in oklab, var(--vmlab-border) 32%, transparent) 1px, transparent 1px);
+    radial-gradient(55% 65% at 50% 0%, color-mix(in oklab, var(--vmlab-accent) 20%, transparent), transparent 70%),
+    radial-gradient(45% 55% at 85% 20%, color-mix(in oklab, var(--vmlab-indigo) 18%, transparent), transparent 72%),
+    radial-gradient(color-mix(in oklab, var(--vmlab-border) 34%, transparent) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 24px 24px;
-  mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 50%, transparent 100%);
 }
 
 .vmlab-hero-inner {
   position: relative;
   z-index: 1;
   text-align: center;
-  max-width: 52rem;
+  max-width: 56rem;
   margin-inline: auto;
   padding-inline: 0.5rem;
 }
@@ -168,10 +229,37 @@ html.dark {
   background-color: var(--vmlab-accent);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .vmlab-pill-dot {
+    animation: vmlab-breathe 2.8s ease-in-out infinite;
+  }
+}
+
+@keyframes vmlab-breathe {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.vmlab-hero-inner h1,
+.vmlab-section-head h2,
+.vmlab-split-copy h2,
+.vmlab-card h3,
+.content h1,
+.content h2,
+.content h3 {
+  text-wrap: balance;
+}
+
 .vmlab-hero-inner h1 {
   margin: 1.35rem auto 1rem;
   max-width: 17ch;
-  font-size: clamp(2.25rem, 5vw, 4rem);
+  font-size: clamp(2.3rem, 5vw, 4.1rem);
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: -0.035em;
@@ -187,10 +275,11 @@ html.dark {
 
 .vmlab-lead {
   margin: 0 auto 2rem;
-  max-width: 58ch;
+  max-width: 60ch;
   font-size: clamp(1.02rem, 1.45vw, 1.18rem);
   line-height: 1.65;
   color: var(--vmlab-muted);
+  text-wrap: pretty;
 }
 
 .vmlab-lead code,
@@ -224,7 +313,15 @@ html.dark {
   font-weight: 600;
   text-decoration: none;
   border: 1px solid transparent;
-  transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease;
+  transition-property: transform, background-color, border-color, box-shadow;
+  transition-duration: 160ms;
+  transition-timing-function: var(--vmlab-ease-out);
+}
+
+.vmlab-btn svg {
+  transition-property: transform;
+  transition-duration: 160ms;
+  transition-timing-function: var(--vmlab-ease-out);
 }
 
 .vmlab-btn:focus-visible,
@@ -239,11 +336,16 @@ html.dark {
 .vmlab-btn-primary {
   background-color: var(--vmlab-accent);
   color: var(--vmlab-accent-text);
+  box-shadow: 0 10px 24px -10px color-mix(in oklab, var(--vmlab-accent) 60%, transparent);
 }
 
 .vmlab-btn-primary:hover {
   background-color: var(--vmlab-accent-strong);
   transform: translateY(-1px);
+}
+
+.vmlab-btn-primary:hover svg {
+  transform: translateX(3px);
 }
 
 .vmlab-btn-secondary {
@@ -257,13 +359,60 @@ html.dark {
   transform: translateY(-1px);
 }
 
+.vmlab-btn:active,
+.vmlab-copy-btn:active,
+.vmlab-tab:active {
+  transform: scale(0.97);
+}
+
+/* Staged Hero Entrance (only when reduced motion is not active) */
+@media (prefers-reduced-motion: no-preference) {
+  .vmlab-hero-inner > *,
+  .vmlab-hero-wrap .vmlab-terminal {
+    animation: vmlab-rise 420ms var(--vmlab-ease-out) both;
+  }
+
+  .vmlab-hero-inner > :nth-child(1) { animation-delay: 0ms; }
+  .vmlab-hero-inner > :nth-child(2) { animation-delay: 60ms; }
+  .vmlab-hero-inner > :nth-child(3) { animation-delay: 120ms; }
+  .vmlab-hero-inner > :nth-child(4) { animation-delay: 180ms; }
+  .vmlab-hero-wrap .vmlab-terminal { animation-delay: 240ms; }
+}
+
+@keyframes vmlab-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Scroll Reveals for below-the-fold sections */
+@media (prefers-reduced-motion: no-preference) {
+  .vmlab-reveal-ready [data-reveal] {
+    opacity: 0;
+    transform: translateY(18px);
+    transition-property: opacity, transform;
+    transition-duration: 460ms;
+    transition-timing-function: var(--vmlab-ease-out);
+  }
+
+  .vmlab-reveal-ready [data-reveal].is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Interactive Tabbed Terminal Window */
 .vmlab-terminal {
   position: relative;
   z-index: 1;
   color-scheme: dark;
   margin: 2.75rem auto 0;
-  max-width: 56rem;
+  max-width: 64rem;
   border-radius: 1.1rem;
   overflow: hidden;
   background-color: #0b1120;
@@ -275,6 +424,7 @@ html.dark {
 .vmlab-terminal-compact {
   margin: 0;
   max-width: 100%;
+  border-radius: 0.95rem;
 }
 
 .vmlab-terminal-bar {
@@ -320,7 +470,7 @@ html.dark {
   align-items: center;
   gap: 0.25rem;
   padding: 0.2rem;
-  border-radius: 0.6rem;
+  border-radius: 0.65rem;
   background-color: #090d16;
   border: 1px solid #1e293b;
 }
@@ -335,7 +485,9 @@ html.dark {
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition-property: background-color, color, transform;
+  transition-duration: 150ms;
+  transition-timing-function: var(--vmlab-ease-out);
 }
 
 .vmlab-tab:hover {
@@ -360,6 +512,9 @@ html.dark {
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
+  transition-property: border-color, background-color, transform;
+  transition-duration: 150ms;
+  transition-timing-function: var(--vmlab-ease-out);
 }
 
 .vmlab-copy-btn:hover {
@@ -373,9 +528,27 @@ html.dark {
   background: transparent;
   color: #e2e8f0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 0.86rem;
   line-height: 1.65;
   text-align: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vmlab-panel:not([hidden]) {
+    animation: vmlab-panel-in 180ms var(--vmlab-ease-out) both;
+  }
+}
+
+@keyframes vmlab-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .vmlab-prompt { color: #38bdf8; font-weight: 700; }
@@ -387,7 +560,7 @@ html.dark {
 /* Section Headers */
 .vmlab-section-head {
   text-align: center;
-  max-width: 44rem;
+  max-width: 46rem;
   margin: 0 auto 2.25rem;
 }
 
@@ -415,6 +588,7 @@ html.dark {
   font-size: 1rem;
   line-height: 1.6;
   color: var(--vmlab-muted);
+  text-wrap: pretty;
 }
 
 /* Asymmetric 12-Col Bento Grid */
@@ -447,19 +621,52 @@ html.dark {
 }
 
 .vmlab-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  padding: 1.45rem;
+  padding: 1.5rem;
   border-radius: 1rem;
   background-color: var(--vmlab-surface);
   border: 1px solid color-mix(in oklab, var(--vmlab-border) 68%, transparent);
-  transition: transform 150ms ease, border-color 150ms ease;
+  transition-property: transform, border-color, box-shadow;
+  transition-duration: 180ms;
+  transition-timing-function: var(--vmlab-ease-out);
+}
+
+.vmlab-card::before,
+.vmlab-cmd-item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in oklab, var(--vmlab-accent) 13%, transparent),
+    transparent 68%
+  );
+  transition-property: opacity;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+}
+
+.vmlab-card:hover::before,
+.vmlab-cmd-item:hover::before {
+  opacity: 1;
+}
+
+.vmlab-card > *,
+.vmlab-cmd-item > * {
+  position: relative;
+  z-index: 1;
 }
 
 .vmlab-card:hover {
   transform: translateY(-2px);
   border-color: var(--vmlab-accent);
+  box-shadow: 0 14px 32px -18px color-mix(in oklab, var(--vmlab-accent) 32%, transparent);
 }
 
 .vmlab-card-icon {
@@ -468,7 +675,7 @@ html.dark {
   justify-content: center;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 0.7rem;
+  border-radius: 0.65rem;
   background-color: var(--vmlab-pill-bg);
   color: var(--vmlab-pill-text);
   border: 1px solid color-mix(in oklab, var(--vmlab-accent) 42%, transparent);
@@ -486,6 +693,7 @@ html.dark {
   font-size: 0.94rem;
   line-height: 1.6;
   color: var(--vmlab-muted);
+  text-wrap: pretty;
 }
 
 /* Split Architecture Showcase */
@@ -520,6 +728,7 @@ html.dark {
   margin: 0 0 1.15rem;
   color: var(--vmlab-muted);
   line-height: 1.65;
+  text-wrap: pretty;
 }
 
 .vmlab-checklist {
@@ -563,20 +772,25 @@ html.dark {
 }
 
 .vmlab-cmd-item {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  padding: 1.15rem 1.25rem;
+  padding: 1.2rem 1.3rem;
   border-radius: 0.9rem;
   text-decoration: none;
   background-color: var(--vmlab-surface);
   border: 1px solid color-mix(in oklab, var(--vmlab-border) 68%, transparent);
-  transition: transform 150ms ease, border-color 150ms ease;
+  transition-property: transform, border-color, box-shadow;
+  transition-duration: 180ms;
+  transition-timing-function: var(--vmlab-ease-out);
 }
 
 .vmlab-cmd-item:hover {
   transform: translateY(-2px);
   border-color: var(--vmlab-accent);
+  box-shadow: 0 12px 28px -18px color-mix(in oklab, var(--vmlab-accent) 30%, transparent);
 }
 
 .vmlab-cmd-item code {
@@ -590,6 +804,7 @@ html.dark {
   font-size: 0.9rem;
   line-height: 1.5;
   color: var(--vmlab-muted);
+  text-wrap: pretty;
 }
 
 /* Roadmap Strip */
@@ -629,10 +844,14 @@ html.dark {
   font-weight: 600;
   color: var(--vmlab-accent);
   text-decoration: none;
+  transition-property: transform, color;
+  transition-duration: 150ms;
+  transition-timing-function: var(--vmlab-ease-out);
 }
 
 .vmlab-card-link:hover {
   text-decoration: underline;
+  transform: translateX(3px);
 }
 
 /* Documentation Pages & Wide Readable Tables */
@@ -643,6 +862,7 @@ html.dark {
   margin-block: 1.5rem;
   border-radius: 0.75rem;
   overflow: hidden;
+  font-variant-numeric: tabular-nums;
   border: 1px solid color-mix(in oklab, var(--vmlab-border) 65%, transparent);
   background-color: var(--vmlab-surface);
 }
@@ -682,13 +902,30 @@ html.dark {
   .vmlab-btn,
   .vmlab-card,
   .vmlab-cmd-item,
-  .vmlab-tab {
-    transition: none;
+  .vmlab-tab,
+  .vmlab-copy-btn,
+  .vmlab-card-link {
+    transition-property: color, background-color, border-color;
   }
+
+  .vmlab-btn svg {
+    transition-property: none;
+  }
+
+  .vmlab-card::before,
+  .vmlab-cmd-item::before {
+    display: none;
+  }
+
   .vmlab-btn-primary:hover,
+  .vmlab-btn-primary:hover svg,
   .vmlab-btn-secondary:hover,
+  .vmlab-btn:active,
+  .vmlab-copy-btn:active,
+  .vmlab-tab:active,
   .vmlab-card:hover,
-  .vmlab-cmd-item:hover {
+  .vmlab-cmd-item:hover,
+  .vmlab-card-link:hover {
     transform: none;
   }
 }
