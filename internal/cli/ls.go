@@ -105,16 +105,12 @@ Pass --json to emit a JSON array of domain records.`,
 				if len(d.Groups) > 0 {
 					groupsStr = strings.Join(d.Groups, ",")
 				}
-				memMiB := d.MemoryKiB / 1024
-				if memMiB == 0 {
-					memMiB = d.MaxMemoryKiB / 1024
-				}
 				if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d MiB\n",
 					d.Name,
 					d.State,
 					groupsStr,
 					d.VCPUs,
-					memMiB,
+					domainMemoryMiB(d),
 				); err != nil {
 					return err
 				}

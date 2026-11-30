@@ -8,18 +8,31 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"vmlab/internal/libvirt"
 )
 
 type fakeClient struct {
-	domains []libvirt.Domain
-	listErr error
-	closed  bool
+	mu                     sync.Mutex
+	domains                []libvirt.Domain
+	listErr                error
+	closed                 bool
+	startErr               map[string]error
+	shutdownErr            map[string]error
+	destroyErr             map[string]error
+	rebootErr              map[string]error
+	resetErr               map[string]error
+	shutdownPollsToShutOff map[string]int
+	getCounts              map[string]int
 }
 
 func (f *fakeClient) ListDomains(_ context.Context) ([]libvirt.Domain, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
 	if f.listErr != nil {
 		return nil, f.listErr
 	}
@@ -32,8 +45,20 @@ func (f *fakeClient) ListDomains(_ context.Context) ([]libvirt.Domain, error) {
 }
 
 func (f *fakeClient) GetDomain(_ context.Context, name string) (libvirt.Domain, error) {
-	for _, d := range f.domains {
-		if d.Name == name {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.getCounts == nil {
+		f.getCounts = make(map[string]int)
+	}
+	f.getCounts[name]++
+
+	for i := range f.domains {
+		if f.domains[i].Name == name {
+			if target, ok := f.shutdownPollsToShutOff[name]; ok && f.getCounts[name] >= target {
+				f.domains[i].State = libvirt.StateShutOff
+			}
+			d := f.domains[i]
 			d.Groups = slices.Clone(d.Groups)
 			return d, nil
 		}
@@ -42,6 +67,9 @@ func (f *fakeClient) GetDomain(_ context.Context, name string) (libvirt.Domain, 
 }
 
 func (f *fakeClient) SetDomainGroups(_ context.Context, name string, groups []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
 	for i := range f.domains {
 		if f.domains[i].Name == name {
 			if len(groups) == 0 {
@@ -55,7 +83,87 @@ func (f *fakeClient) SetDomainGroups(_ context.Context, name string, groups []st
 	return fmt.Errorf("%w: %s", libvirt.ErrDomainNotFound, name)
 }
 
+func (f *fakeClient) StartDomain(_ context.Context, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if err := f.startErr[name]; err != nil {
+		return err
+	}
+	for i := range f.domains {
+		if f.domains[i].Name == name {
+			f.domains[i].State = libvirt.StateRunning
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s", libvirt.ErrDomainNotFound, name)
+}
+
+func (f *fakeClient) ShutdownDomain(_ context.Context, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if err := f.shutdownErr[name]; err != nil {
+		return err
+	}
+	for i := range f.domains {
+		if f.domains[i].Name == name {
+			f.domains[i].State = libvirt.StateShutdown
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s", libvirt.ErrDomainNotFound, name)
+}
+
+func (f *fakeClient) DestroyDomain(_ context.Context, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if err := f.destroyErr[name]; err != nil {
+		return err
+	}
+	for i := range f.domains {
+		if f.domains[i].Name == name {
+			f.domains[i].State = libvirt.StateShutOff
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s", libvirt.ErrDomainNotFound, name)
+}
+
+func (f *fakeClient) RebootDomain(_ context.Context, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if err := f.rebootErr[name]; err != nil {
+		return err
+	}
+	for i := range f.domains {
+		if f.domains[i].Name == name {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s", libvirt.ErrDomainNotFound, name)
+}
+
+func (f *fakeClient) ResetDomain(_ context.Context, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if err := f.resetErr[name]; err != nil {
+		return err
+	}
+	for i := range f.domains {
+		if f.domains[i].Name == name {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s", libvirt.ErrDomainNotFound, name)
+}
+
 func (f *fakeClient) Close() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.closed = true
 	return nil
 }
@@ -654,6 +762,51 @@ func TestHelpOutput(t *testing.T) {
 			excludes: []string{"Connection URI precedence:"},
 			order:    []string{"Global Flags:", "Examples:"},
 		},
+		{
+			name: "start --help",
+			args: []string{"start", "--help"},
+			contains: []string{
+				"Examples:",
+				"already running",
+				"concurrently",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Global Flags:", "Examples:"},
+		},
+		{
+			name: "stop --help",
+			args: []string{"stop", "--help"},
+			contains: []string{
+				"Examples:",
+				"--force",
+				"--wait",
+				"--timeout",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Flags:", "Global Flags:", "Examples:"},
+		},
+		{
+			name: "restart --help",
+			args: []string{"restart", "--help"},
+			contains: []string{
+				"Examples:",
+				"--force",
+				"reboot",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Flags:", "Global Flags:", "Examples:"},
+		},
+		{
+			name: "status --help",
+			args: []string{"status", "--help"},
+			contains: []string{
+				"Examples:",
+				"--json",
+				"summary",
+			},
+			excludes: []string{"Connection URI precedence:"},
+			order:    []string{"Global Flags:", "Examples:"},
+		},
 	}
 
 	for _, tc := range cases {
@@ -696,4 +849,427 @@ func TestHelpOutput(t *testing.T) {
 			}
 		})
 	}
+}
+
+func groupSampleDomains() []libvirt.Domain {
+	return []libvirt.Domain{
+		{
+			Name:         "debian13",
+			UUID:         "11111111-1111-1111-1111-111111111111",
+			State:        libvirt.StateShutOff,
+			Groups:       []string{"lab"},
+			VCPUs:        2,
+			MemoryKiB:    0,
+			MaxMemoryKiB: 4194304,
+		},
+		{
+			Name:         "ncortex-kali",
+			UUID:         "22222222-2222-2222-2222-222222222222",
+			State:        libvirt.StateRunning,
+			Groups:       []string{"lab", "pentest"},
+			VCPUs:        4,
+			MemoryKiB:    8388608,
+			MaxMemoryKiB: 8388608,
+		},
+		{
+			Name:         "ncortex-win10",
+			UUID:         "33333333-3333-3333-3333-333333333333",
+			State:        libvirt.StatePaused,
+			Groups:       []string{"lab"},
+			VCPUs:        4,
+			MemoryKiB:    4194304,
+			MaxMemoryKiB: 4194304,
+		},
+	}
+}
+
+func TestStartGroup(t *testing.T) {
+	t.Parallel()
+
+	t.Run("starts shut off VM and skips already running VM", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{domains: groupSampleDomains()[:2]}
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"start", "lab"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+		if !fc.closed {
+			t.Error("expected client.Close() to be called")
+		}
+		got := out.String()
+		for _, want := range []string{
+			"VM", "ACTION", "STATUS", "STATE", "MESSAGE",
+			"debian13", "start", "ok", "running",
+			"ncortex-kali", "skipped", "already running",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("output missing %q:\n%s", want, got)
+			}
+		}
+	})
+
+	t.Run("json output and partial failure still emits valid JSON", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: groupSampleDomains()[:2],
+			startErr: map[string]error{
+				"debian13": errors.New("insufficient memory"),
+			},
+		}
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"start", "lab", "--json"})
+
+		err := cmd.Execute()
+		if err == nil || !strings.Contains(err.Error(), "1 of 2 VMs failed during start") {
+			t.Fatalf("got err %v, want partial failure summary", err)
+		}
+
+		var report lifecycleReport
+		if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+			t.Fatalf("invalid JSON: %v\n%s", err, out.String())
+		}
+		if report.Group != "lab" || report.Action != "start" || len(report.Results) != 2 {
+			t.Fatalf("unexpected report: %+v", report)
+		}
+		if report.Results[0].VM != "debian13" || report.Results[0].Status != "error" || !strings.Contains(report.Results[0].Message, "insufficient memory") {
+			t.Fatalf("unexpected first result: %+v", report.Results[0])
+		}
+		if report.Results[1].VM != "ncortex-kali" || report.Results[1].Status != "skipped" {
+			t.Fatalf("unexpected second result: %+v", report.Results[1])
+		}
+	})
+
+	t.Run("nonexistent group returns ErrGroupNotFound", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{domains: groupSampleDomains()}
+		cmd := NewRootCmd(Options{
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"start", "missing"})
+
+		err := cmd.Execute()
+		if !errors.Is(err, ErrGroupNotFound) {
+			t.Fatalf("got err %v, want ErrGroupNotFound", err)
+		}
+		if !fc.closed {
+			t.Error("expected client.Close() to be called on group lookup error")
+		}
+	})
+
+	t.Run("invalid group name fails before connecting", func(t *testing.T) {
+		t.Parallel()
+		called := false
+		cmd := NewRootCmd(Options{
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				called = true
+				return nil, nil
+			},
+		})
+		cmd.SetArgs([]string{"start", "-bad"})
+
+		if err := cmd.Execute(); err == nil {
+			t.Fatal("expected invalid group error")
+		}
+		if called {
+			t.Fatal("ClientFactory should not be called for invalid group name")
+		}
+	})
+}
+
+func TestStopGroup(t *testing.T) {
+	t.Parallel()
+
+	t.Run("graceful stop sends shutdown signal and skips shut off VM", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{domains: groupSampleDomains()[:2]}
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"stop", "lab"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+		got := out.String()
+		for _, want := range []string{
+			"debian13", "skipped", "already shut off",
+			"ncortex-kali", "ok", "shutdown signal sent",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("output missing %q:\n%s", want, got)
+			}
+		}
+	})
+
+	t.Run("force stop destroys running VM and reports json", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{domains: groupSampleDomains()[:2]}
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"stop", "lab", "--force", "--json"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+
+		var report lifecycleReport
+		if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+			t.Fatalf("invalid JSON: %v", err)
+		}
+		if report.Action != "force-stop" {
+			t.Fatalf("got action %q, want force-stop", report.Action)
+		}
+		if report.Results[1].Status != "ok" || report.Results[1].State != libvirt.StateShutOff {
+			t.Fatalf("unexpected force-stop result: %+v", report.Results[1])
+		}
+	})
+
+	t.Run("wait polls until VM reaches shut off", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: []libvirt.Domain{groupSampleDomains()[1]},
+			shutdownPollsToShutOff: map[string]int{
+				"ncortex-kali": 3,
+			},
+		}
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out:          &out,
+			PollInterval: time.Millisecond,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"stop", "lab", "--wait", "--timeout", "200ms", "--json"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+
+		var report lifecycleReport
+		if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+			t.Fatalf("invalid JSON: %v", err)
+		}
+		if report.Results[0].Status != "ok" || report.Results[0].State != libvirt.StateShutOff {
+			t.Fatalf("unexpected wait result: %+v", report.Results[0])
+		}
+	})
+
+	t.Run("wait timeout reports error", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: []libvirt.Domain{groupSampleDomains()[1]},
+			shutdownPollsToShutOff: map[string]int{
+				"ncortex-kali": 999999,
+			},
+		}
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out:          &out,
+			PollInterval: 2 * time.Millisecond,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"stop", "lab", "--wait", "--timeout", "15ms", "--json"})
+
+		err := cmd.Execute()
+		if err == nil || !strings.Contains(err.Error(), "1 of 1 VMs failed during stop") {
+			t.Fatalf("got err %v, want timeout failure", err)
+		}
+
+		var report lifecycleReport
+		if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+			t.Fatalf("invalid JSON: %v", err)
+		}
+		if report.Results[0].Status != "error" || !strings.Contains(report.Results[0].Message, "timed out") {
+			t.Fatalf("unexpected timeout result: %+v", report.Results[0])
+		}
+	})
+
+	t.Run("timeout <= 0 is rejected before connecting", func(t *testing.T) {
+		t.Parallel()
+		called := false
+		cmd := NewRootCmd(Options{
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				called = true
+				return nil, nil
+			},
+		})
+		cmd.SetArgs([]string{"stop", "lab", "--timeout", "0s"})
+
+		err := cmd.Execute()
+		if err == nil || !strings.Contains(err.Error(), "--timeout") {
+			t.Fatalf("got err %v, want --timeout validation error", err)
+		}
+		if called {
+			t.Fatal("ClientFactory should not be called on invalid --timeout")
+		}
+	})
+}
+
+func TestRestartGroup(t *testing.T) {
+	t.Parallel()
+
+	t.Run("graceful reboot skips shut off VM and restarts running VM", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{domains: groupSampleDomains()[:2]}
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"restart", "lab"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+		got := out.String()
+		for _, want := range []string{
+			"debian13", "restart", "skipped", "not running",
+			"ncortex-kali", "ok", "running",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("output missing %q:\n%s", want, got)
+			}
+		}
+	})
+
+	t.Run("force reset handles partial failure and emits JSON", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{
+			domains: groupSampleDomains()[:2],
+			resetErr: map[string]error{
+				"ncortex-kali": errors.New("reset unsupported"),
+			},
+		}
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"restart", "lab", "--force", "--json"})
+
+		err := cmd.Execute()
+		if err == nil || !strings.Contains(err.Error(), "1 of 2 VMs failed during force-restart") {
+			t.Fatalf("got err %v, want force-restart failure", err)
+		}
+
+		var report lifecycleReport
+		if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+			t.Fatalf("invalid JSON: %v", err)
+		}
+		if report.Action != "force-restart" {
+			t.Fatalf("got action %q, want force-restart", report.Action)
+		}
+		if report.Results[0].Status != "skipped" || report.Results[1].Status != "error" {
+			t.Fatalf("unexpected results: %+v", report.Results)
+		}
+	})
+}
+
+func TestStatusGroup(t *testing.T) {
+	t.Parallel()
+
+	t.Run("text summary and table includes other states", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{domains: groupSampleDomains()}
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"status", "lab"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+		got := out.String()
+		for _, want := range []string{
+			"Group: lab (3 total: 1 running, 1 shut off, 1 other)",
+			"NAME", "STATE", "VCPU", "MEMORY", "GROUPS",
+			"debian13", "shut off", "4096 MiB", "lab",
+			"ncortex-kali", "running", "8192 MiB", "lab,pentest",
+			"ncortex-win10", "paused", "4096 MiB",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("output missing %q:\n%s", want, got)
+			}
+		}
+	})
+
+	t.Run("json output matches counts and VM list", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{domains: groupSampleDomains()}
+		var out bytes.Buffer
+		cmd := NewRootCmd(Options{
+			Out: &out,
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"status", "lab", "--json"})
+
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("Execute() error: %v", err)
+		}
+
+		var report groupStatusReport
+		if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+			t.Fatalf("invalid JSON: %v", err)
+		}
+		if report.Group != "lab" || report.Total != 3 || report.Running != 1 || report.ShutOff != 1 || report.Other != 1 {
+			t.Fatalf("unexpected counts: %+v", report)
+		}
+		if len(report.VMs) != 3 {
+			t.Fatalf("len(VMs) = %d, want 3", len(report.VMs))
+		}
+	})
+
+	t.Run("nonexistent group returns ErrGroupNotFound", func(t *testing.T) {
+		t.Parallel()
+		fc := &fakeClient{domains: groupSampleDomains()}
+		cmd := NewRootCmd(Options{
+			ClientFactory: func(_ context.Context, _ string) (libvirt.Client, error) {
+				return fc, nil
+			},
+		})
+		cmd.SetArgs([]string{"status", "empty"})
+
+		err := cmd.Execute()
+		if !errors.Is(err, ErrGroupNotFound) {
+			t.Fatalf("got err %v, want ErrGroupNotFound", err)
+		}
+	})
 }

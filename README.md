@@ -45,6 +45,12 @@ make lint     # Run gofmt check and go vet
 # List all vmlab groups and their members
 ./bin/vmlab group ls
 
+# Manage lifecycle across all VMs in a group
+./bin/vmlab status ncortex
+./bin/vmlab start ncortex
+./bin/vmlab restart ncortex
+./bin/vmlab stop ncortex --wait --timeout 90s
+
 # Output structured JSON
 ./bin/vmlab ls --json
 

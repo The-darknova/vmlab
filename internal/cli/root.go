@@ -4,12 +4,15 @@ import (
 	"context"
 	"io"
 	"os"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"vmlab/internal/config"
 	"vmlab/internal/libvirt"
 )
+
+const defaultPollInterval = 500 * time.Millisecond
 
 // ClientFactory connects to libvirt for the given URI.
 type ClientFactory func(ctx context.Context, uri string) (libvirt.Client, error)
@@ -20,6 +23,7 @@ type Options struct {
 	ErrOut        io.Writer
 	ClientFactory ClientFactory
 	Version       string
+	PollInterval  time.Duration
 }
 
 type rootState struct {
@@ -30,6 +34,13 @@ type rootState struct {
 
 func (s *rootState) resolvedURI() string {
 	return config.ResolveURI(s.uriFlag, os.Getenv)
+}
+
+func (s *rootState) pollInterval() time.Duration {
+	if s.opts.PollInterval > 0 {
+		return s.opts.PollInterval
+	}
+	return defaultPollInterval
 }
 
 // NewRootCmd constructs the root vmlab Cobra command.
@@ -56,9 +67,13 @@ https://the-darknova.github.io/vmlab/xmlns/v1, keeping full compatibility with v
 		Example: `  # List all VMs and their groups
   vmlab ls
 
-  # Add VMs to a group and list them
+  # Add VMs to a group and check its status
   vmlab group add lab debian13 kali
-  vmlab ls --group lab
+  vmlab status lab
+
+  # Start, restart, or stop all VMs in a group
+  vmlab start lab
+  vmlab stop lab --wait
 
   # List all groups and member counts
   vmlab group ls
@@ -80,6 +95,10 @@ https://the-darknova.github.io/vmlab/xmlns/v1, keeping full compatibility with v
 	cmd.AddCommand(
 		newGroupCmd(state),
 		newLsCmd(state),
+		newRestartCmd(state),
+		newStartCmd(state),
+		newStatusCmd(state),
+		newStopCmd(state),
 		newVersionCmd(state),
 	)
 

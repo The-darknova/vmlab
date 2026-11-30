@@ -88,19 +88,9 @@ func (c *RPCClient) ListDomains(ctx context.Context) ([]Domain, error) {
 
 // GetDomain looks up a single domain by name and loads its info and vmlab groups.
 func (c *RPCClient) GetDomain(ctx context.Context, name string) (Domain, error) {
-	if err := ctx.Err(); err != nil {
-		return Domain{}, err
-	}
-	if c == nil || c.conn == nil {
-		return Domain{}, errors.New("libvirt client is not connected")
-	}
-
-	raw, err := c.conn.DomainLookupByName(name)
+	raw, err := c.lookupRawDomain(ctx, name)
 	if err != nil {
-		if isNoDomainError(err) {
-			return Domain{}, fmt.Errorf("%w: %s", ErrDomainNotFound, name)
-		}
-		return Domain{}, fmt.Errorf("lookup domain %q: %w", name, err)
+		return Domain{}, err
 	}
 
 	return c.buildDomain(raw)
@@ -109,25 +99,15 @@ func (c *RPCClient) GetDomain(ctx context.Context, name string) (Domain, error) 
 // SetDomainGroups replaces the vmlab group metadata on the named domain.
 // Passing an empty groups slice removes the vmlab metadata element.
 func (c *RPCClient) SetDomainGroups(ctx context.Context, name string, groups []string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if c == nil || c.conn == nil {
-		return errors.New("libvirt client is not connected")
-	}
-
 	for _, g := range groups {
 		if err := metadata.ValidateGroupName(g); err != nil {
 			return err
 		}
 	}
 
-	raw, err := c.conn.DomainLookupByName(name)
+	raw, err := c.lookupRawDomain(ctx, name)
 	if err != nil {
-		if isNoDomainError(err) {
-			return fmt.Errorf("%w: %s", ErrDomainNotFound, name)
-		}
-		return fmt.Errorf("lookup domain %q: %w", name, err)
+		return err
 	}
 
 	active, err := c.conn.DomainIsActive(raw)
@@ -193,6 +173,84 @@ func (c *RPCClient) SetDomainGroups(ctx context.Context, name string, groups []s
 	}
 
 	return nil
+}
+
+// StartDomain boots an inactive domain.
+func (c *RPCClient) StartDomain(ctx context.Context, name string) error {
+	raw, err := c.lookupRawDomain(ctx, name)
+	if err != nil {
+		return err
+	}
+	if err := c.conn.DomainCreate(raw); err != nil {
+		return fmt.Errorf("start domain %q: %w", name, err)
+	}
+	return nil
+}
+
+// ShutdownDomain requests a graceful ACPI/guest-agent shutdown of an active domain.
+func (c *RPCClient) ShutdownDomain(ctx context.Context, name string) error {
+	raw, err := c.lookupRawDomain(ctx, name)
+	if err != nil {
+		return err
+	}
+	if err := c.conn.DomainShutdown(raw); err != nil {
+		return fmt.Errorf("shutdown domain %q: %w", name, err)
+	}
+	return nil
+}
+
+// DestroyDomain immediately forces off an active domain without guest shutdown.
+func (c *RPCClient) DestroyDomain(ctx context.Context, name string) error {
+	raw, err := c.lookupRawDomain(ctx, name)
+	if err != nil {
+		return err
+	}
+	if err := c.conn.DomainDestroy(raw); err != nil {
+		return fmt.Errorf("destroy domain %q: %w", name, err)
+	}
+	return nil
+}
+
+// RebootDomain requests a graceful reboot of an active domain.
+func (c *RPCClient) RebootDomain(ctx context.Context, name string) error {
+	raw, err := c.lookupRawDomain(ctx, name)
+	if err != nil {
+		return err
+	}
+	if err := c.conn.DomainReboot(raw, golibvirt.DomainRebootDefault); err != nil {
+		return fmt.Errorf("reboot domain %q: %w", name, err)
+	}
+	return nil
+}
+
+// ResetDomain immediately resets an active domain without guest shutdown.
+func (c *RPCClient) ResetDomain(ctx context.Context, name string) error {
+	raw, err := c.lookupRawDomain(ctx, name)
+	if err != nil {
+		return err
+	}
+	if err := c.conn.DomainReset(raw, 0); err != nil {
+		return fmt.Errorf("reset domain %q: %w", name, err)
+	}
+	return nil
+}
+
+func (c *RPCClient) lookupRawDomain(ctx context.Context, name string) (golibvirt.Domain, error) {
+	if err := ctx.Err(); err != nil {
+		return golibvirt.Domain{}, err
+	}
+	if c == nil || c.conn == nil {
+		return golibvirt.Domain{}, errors.New("libvirt client is not connected")
+	}
+
+	raw, err := c.conn.DomainLookupByName(name)
+	if err != nil {
+		if isNoDomainError(err) {
+			return golibvirt.Domain{}, fmt.Errorf("%w: %s", ErrDomainNotFound, name)
+		}
+		return golibvirt.Domain{}, fmt.Errorf("lookup domain %q: %w", name, err)
+	}
+	return raw, nil
 }
 
 func (c *RPCClient) buildDomain(raw golibvirt.Domain) (Domain, error) {

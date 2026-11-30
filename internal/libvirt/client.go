@@ -35,11 +35,16 @@ type Domain struct {
 	MaxMemoryKiB uint64   `json:"max_memory_kib"`
 }
 
-// Client abstracts libvirt domain inspection and group metadata operations.
+// Client abstracts libvirt domain inspection, group metadata, and lifecycle operations.
 type Client interface {
 	ListDomains(ctx context.Context) ([]Domain, error)
 	GetDomain(ctx context.Context, name string) (Domain, error)
 	SetDomainGroups(ctx context.Context, name string, groups []string) error
+	StartDomain(ctx context.Context, name string) error
+	ShutdownDomain(ctx context.Context, name string) error
+	DestroyDomain(ctx context.Context, name string) error
+	RebootDomain(ctx context.Context, name string) error
+	ResetDomain(ctx context.Context, name string) error
 	Close() error
 }
 

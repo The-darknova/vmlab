@@ -154,6 +154,180 @@ vmlab group ls --json
 
 ---
 
+## `vmlab start <group>`
+
+Boot all shut-off virtual machines belonging to a `vmlab` group concurrently (up to 8 VMs at a time).
+
+- Already-running VMs are reported as `skipped` (`already running`) without error.
+- Sibling VMs continue executing if one VM fails; full output is emitted before returning a non-zero exit code on failure.
+
+```bash
+vmlab start <group>
+```
+
+### Examples
+
+```bash
+# Start all VMs in group lab
+vmlab start lab
+
+# Machine-readable JSON report
+vmlab start lab --json
+```
+
+### JSON Output Schema (`vmlab start --json`)
+
+```json
+{
+  "group": "lab",
+  "action": "start",
+  "results": [
+    {
+      "vm": "debian13",
+      "action": "start",
+      "status": "ok",
+      "state": "running"
+    },
+    {
+      "vm": "ncortex-kali",
+      "action": "start",
+      "status": "skipped",
+      "state": "running",
+      "message": "already running"
+    }
+  ]
+}
+```
+
+---
+
+## `vmlab stop <group>`
+
+Shut down all active virtual machines belonging to a `vmlab` group concurrently.
+
+By default, `vmlab stop` sends an ACPI/guest-agent shutdown signal and returns immediately. Pass `--wait` to poll domain states until every VM reaches `shut off`, or pass `--force` to immediately power off domains via libvirt `DomainDestroy`. Shut-off VMs are skipped idempotently.
+
+```bash
+vmlab stop <group> [flags]
+```
+
+### Flags
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `-f`, `--force` | `false` | Force immediate power off (`DomainDestroy`) instead of graceful shutdown |
+| `-w`, `--wait` | `false` | Poll until every VM reaches the `shut off` state |
+| `--timeout <duration>` | `60s` | Maximum time to wait per VM when `--wait` is enabled (must be `> 0`) |
+
+### Examples
+
+```bash
+# Send graceful ACPI/guest-agent shutdown
+vmlab stop lab
+
+# Wait up to 90s for clean shutdown
+vmlab stop lab --wait --timeout 90s
+
+# Force immediate power off
+vmlab stop lab --force
+
+# Machine-readable JSON report
+vmlab stop lab --json
+```
+
+```json
+{
+  "group": "lab",
+  "action": "force-stop",
+  "results": [
+    {
+      "vm": "debian13",
+      "action": "force-stop",
+      "status": "skipped",
+      "state": "shut off",
+      "message": "already shut off"
+    },
+    {
+      "vm": "ncortex-kali",
+      "action": "force-stop",
+      "status": "ok",
+      "state": "shut off"
+    }
+  ]
+}
+```
+
+---
+
+## `vmlab restart <group>`
+
+Restart all running virtual machines belonging to a `vmlab` group concurrently.
+
+By default, `vmlab restart` requests a graceful guest reboot. Pass `--force` to execute an immediate hardware reset (`DomainReset`). Shut-off VMs are skipped cleanly (`not running`).
+
+```bash
+vmlab restart <group> [flags]
+```
+
+### Flags
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `-f`, `--force` | `false` | Force immediate hardware reset (`DomainReset`) instead of graceful reboot |
+
+### Examples
+
+```bash
+# Gracefully reboot all active VMs in group lab
+vmlab restart lab
+
+# Force hardware reset
+vmlab restart lab --force
+
+# Machine-readable JSON report
+vmlab restart lab --json
+```
+
+---
+
+## `vmlab status <group>`
+
+Display an aggregate power-state summary (`total`, `running`, `shut off`, and `other`) alongside a sorted member table for a `vmlab` group.
+
+```bash
+vmlab status <group>
+```
+
+### Examples
+
+```bash
+vmlab status lab
+vmlab status lab --json
+```
+
+```json
+{
+  "group": "lab",
+  "total": 2,
+  "running": 1,
+  "shut_off": 1,
+  "other": 0,
+  "vms": [
+    {
+      "name": "debian13",
+      "uuid": "11111111-1111-1111-1111-111111111111",
+      "state": "shut off",
+      "groups": ["lab"],
+      "vcpus": 2,
+      "memory_kib": 0,
+      "max_memory_kib": 4194304
+    }
+  ]
+}
+```
+
+---
+
 ## `vmlab version`
 
 Print the `vmlab` build version in plain text or as a JSON object (`--json`).
@@ -176,5 +350,8 @@ vmlab version --json
 | Check | Behavior |
 | :--- | :--- |
 | Mutual exclusion (`vmlab ls`) | Passing both `--group` and `--ungrouped` fails immediately before opening a libvirt connection |
-| Group name syntax (`group add`/`rm`) | Enforces `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$` before any domain lookup |
+| Group name syntax (`group add`/`rm`, lifecycle) | Enforces `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$` before any domain lookup |
+| Positive timeout (`vmlab stop --timeout`) | Rejects `--timeout <= 0` immediately before dialing libvirt |
+| Empty or unknown group (`start`/`stop`/`restart`/`status`) | Returns `group not found` when zero domains belong to `<group>` |
+| Partial lifecycle failure | Completes all sibling VM actions, prints full table or JSON report, and exits non-zero summarizing failure count |
 | Pre-flight VM existence (`group add`/`rm`) | Verifies every `<vm>` argument via `GetDomain` prior to writing metadata so partial unknown-VM batches abort cleanly |
